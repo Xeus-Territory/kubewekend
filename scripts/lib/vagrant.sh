@@ -21,6 +21,7 @@ SUBCOMMANDS
   status                 Show VM status
   ssh <machine>          SSH into a VM
   reload [machines...]   Reload VMs
+  config [show|edit|set] Show or change VM settings (CPUs, memory, box): see `vagrant config help`
 
 OPTIONS
   Machines can be specified by name or regex pattern.
@@ -49,6 +50,10 @@ EXAMPLES
 
   # Destroy a specific worker
   ./scripts/setup.sh vagrant destroy k8s-worker-machine-1
+
+  # What would be created, then give the static control-plane 4 CPUs and 4 GB
+  ./scripts/setup.sh vagrant config
+  ./scripts/setup.sh vagrant config set master --cpus 4 --memory 4096
 EOF
 }
 
@@ -61,6 +66,7 @@ cmd_vagrant() {
         status)  vagrant_status ;;
         ssh)     vagrant_ssh "$@" ;;
         reload)  vagrant_reload "$@" ;;
+        config)  vagrant_config "$@" ;;
         *)       cmd_vagrant_help ;;
     esac
 }

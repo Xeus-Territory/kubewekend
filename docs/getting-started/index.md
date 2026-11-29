@@ -78,7 +78,15 @@ A node with too little memory fails during bootstrap or gets killed (`Error 137`
 | Master (control plane) | Kind | 1 CPU, 1 GB RAM | 2 CPU, 2 GB RAM |
 | Worker | K3s / RKE2 | 1 CPU, 1 GB RAM | 1 GB RAM or more |
 
-The [`Vagrantfile`]({{ site.repo_url }}/blob/main/Vagrantfile) defaults to 2 CPU / 3 GB for masters and 1 CPU / 1 GB for workers. Utilities such as monitoring, GitOps and security need more: raise `config.memory` / `config.cpus` for those labs.
+The [`Vagrantfile`]({{ site.repo_url }}/blob/main/Vagrantfile) sets CPUs, memory and box (image) per role. Utilities such as monitoring, GitOps and security need more than a bare cluster. See what would be created and change it from the CLI:
+
+```bash
+./scripts/setup.sh vagrant config                                      # settings, machines, images, installed boxes
+./scripts/setup.sh vagrant config set master --cpus 4 --memory 4096    # static control-plane (k8s-master-machine)
+./scripts/setup.sh vagrant config set master-join --memory 3072        # joining masters (-1 and -2)
+./scripts/setup.sh vagrant config set worker --memory 2048
+./scripts/setup.sh vagrant config set worker --box ubuntu/jammy64      # only boxes from `vagrant box list`
+```
 
 ## CLI basics
 
@@ -87,8 +95,10 @@ The [`Vagrantfile`]({{ site.repo_url }}/blob/main/Vagrantfile) defaults to 2 CPU
 ./scripts/setup.sh help
 # help for one command
 ./scripts/setup.sh <command> help
-# project-wide dashboard
-./scripts/setup.sh status
+# is this machine, the config and the inventory ready?
+./scripts/setup.sh doctor
+# what would the next setup build?
+./scripts/setup.sh plan kind
 # the current master.yaml as a table
 ./scripts/setup.sh config show
 # supported / in-development options and current values

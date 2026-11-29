@@ -20,7 +20,6 @@
     - [network — VirtualBox NAT Network](#network--virtualbox-nat-network)
     - [config — Cluster Configuration](#config--cluster-configuration)
     - [versions — Pinned Versions](#versions--pinned-versions)
-    - [status — Project Dashboard](#status--project-dashboard)
     - [quickstart — Guided Workflows](#quickstart--guided-workflows)
     - [doctor — Check Before You Set Up](#doctor--check-before-you-set-up)
     - [plan — See What a Setup Would Do](#plan--see-what-a-setup-would-do)
@@ -126,6 +125,9 @@ chmod +x ./scripts/setup.sh
 | `vagrant status` | Show VM status |
 | `vagrant ssh <machine>` | SSH into a VM |
 | `vagrant reload [machines...]` | Reload VMs |
+| `vagrant config [show]` | What `vagrant up` would create: settings per role, machines with their image, private IPs, SSH ports, the boxes installed on this host and the init shell. Existing VMs are neither read nor changed |
+| `vagrant config edit` | Open the `Vagrantfile` in `$EDITOR`, then report a syntax error if there is one |
+| `vagrant config set <master\|master-join\|worker> [--cpus N] [--memory MB] [--box NAME]` | Change one row of the `VM_SIZES` block of the `Vagrantfile`: `master` is the static control-plane (`k8s-master-machine`), `master-join` the joining masters. `--box` accepts only an installed box |
 
 ```bash
 # Provision master
@@ -142,7 +144,37 @@ chmod +x ./scripts/setup.sh
 
 # Halt all
 ./scripts/setup.sh vagrant halt
+
+# VM sizing: show it, change a role, edit by hand
+./scripts/setup.sh vagrant config
+./scripts/setup.sh vagrant config set master --cpus 4 --memory 4096
+./scripts/setup.sh vagrant config set master-join --memory 3072
+./scripts/setup.sh vagrant config set worker --memory 2048
+./scripts/setup.sh vagrant config set worker --box ubuntu/jammy64
+./scripts/setup.sh vagrant config edit
 ```
+
+**VM sizing.** CPUs and memory are kept in one block at the top of the `Vagrantfile`, one line per role:
+
+```ruby
+VM_SIZES = {
+  "master"      => { cpus: 2, memory: 3072, box: "ubuntu/jammy64" }, # k8s-master-machine
+  "master-join" => { cpus: 2, memory: 2048, box: "ubuntu/jammy64" }, # k8s-master-machine-1 and -2
+  "worker"      => { cpus: 1, memory: 1024, box: "ubuntu/jammy64" }, # k8s-worker-machine-1 to -3
+}.freeze
+```
+
+Each `set` role changes exactly its own row, so the static control-plane (`master`, where the API server the others join runs) can be
+sized differently from the joining masters (`master-join`). A change applies to a new
+VM on `vagrant up` and to an existing one on `vagrant reload`. Like every Vagrant command, `vagrant config` needs
+`SSH_USER` and `SSH_KEY` from `.env`. The machine list is read by evaluating the `Vagrantfile` with the system `ruby`;
+without `ruby` only the sizes are shown.
+
+**Boxes (images).** Each role names its box, so you can keep using Vagrant with images you add yourself:
+`vagrant box add --name NAME <file-or-url>`, then `vagrant config set <role> --box NAME`. `set` refuses a box that is not
+installed on this host, so `vagrant up` never has to download one. The init shell uses `apt` and every machine logs in as
+`SSH_USER`, so use a Debian or Ubuntu box with that user. A new box only applies to new VMs: an existing one has to be
+destroyed (which deletes its data) and created again.
 
 ### inventory — Ansible Inventory
 
@@ -305,14 +337,6 @@ Pins are found by pattern (registry `VERSION_REGISTRY` in `scripts/lib/versions_
 pre-commit install                                   # once per clone
 pre-commit run kubewekend-versions-sync --all-files  # run it manually
 ./scripts/setup.sh versions sync --check             # CI: fail when the README is stale
-```
-
-### status — Project Dashboard
-
-Shows Vagrant VMs, inventory groups, kubectl contexts, and Docker Kind containers.
-
-```bash
-./scripts/setup.sh status
 ```
 
 ### quickstart — Guided Workflows
@@ -894,7 +918,8 @@ The files hold functions and tables only: nothing runs until `main` calls it.
 | `lib/options.sh` | `SETUP_REGISTRY_*` (options per distribution), archived ingress classes, `REMOVED_KEYS` and their warnings |
 | `lib/config.sh`, `lib/config_show.sh` | The `config` command: `--list`, `validate`, and the `show` summary tables |
 | `lib/kind.sh`, `lib/k3s.sh`, `lib/rke2.sh` | The distribution commands (`setup`, `ha-setup`, `destroy`, `utils`) |
-| `lib/env.sh`, `vagrant.sh`, `inventory.sh`, `network.sh`, `status.sh`, `quickstart.sh` | One command each |
+| `lib/env.sh`, `vagrant.sh`, `inventory.sh`, `network.sh`, `quickstart.sh` | One command each |
+| `lib/vagrant_config.sh`, `lib/vagrant_report.rb` | `vagrant config`: show, edit and set CPUs, memory and box per role; the Ruby file reads the machine list from the `Vagrantfile` |
 | `lib/doctor.sh`, `lib/plan.sh`, `lib/completion.sh` | `doctor` (is this machine and config ready), `plan` (what the next setup would build) and the generated shell completion |
 | `lib/versions_registry.sh`, `lib/versions.sh` | The pinned-versions table (`VERSION_REGISTRY`), and `versions list` / `bump` / `sync` |
 
@@ -943,9 +968,10 @@ cluster. Every problem is printed as `file:line: message`.
 | `shellcheck` | Findings at `warning` level or above. The libs are linted as one script (each `lib/*.sh` spliced into `setup.sh` at its `source` line) because shellcheck does not report problems inside sourced files; findings point at the real file and line. Skipped with a notice when `shellcheck` is not installed (`apt install shellcheck` or `pip install shellcheck-py`). Change the level with `SHELLCHECK_SEVERITY` (`error`, `warning` or `style`) |
 | `libs` | A `lib/*.sh` that `setup.sh` never sources, a `source` line that points at a missing file, or a function defined in two files (the later one would silently win) |
 | `registry` | A tag in `k8s-utilities-playbook.yaml` with no `UTILITY_REGISTRY` entry (and the reverse), a registry entry whose `master.yaml` key does not exist, or a `SETUP_REGISTRY_*` option that is not a key of its cluster block |
-| `yaml-layout` | A column-0 comment or stray line inside a `master.yaml` / `worker.yaml` block. The shell YAML helpers stop reading a block there, so `config` and `status` silently lose everything below it. Indent such comments by two spaces |
+| `yaml-layout` | A column-0 comment or stray line inside a `master.yaml` / `worker.yaml` block. The shell YAML helpers stop reading a block there, so `config` and `plan` silently lose everything below it. Indent such comments by two spaces |
 | `stale-phrases` | Wording listed in `stale-phrases.txt` (for example the old instruction to switch HA on in `master.yaml`), anywhere in the tracked docs, scripts and playbooks |
 | `cli` | Every help screen and listing exits 0 with output, `config validate`, `plan` and `completion` run, and `--dry-run` works for each distribution when `ansible-playbook` is installed |
+| `vagrant` | The `VM_SIZES` block `vagrant config set` edits: one `"role" => { cpus: N, memory: N, box: "NAME" },` line per role, no hard-coded `config.memory` / `config.cpus` / `config.vm.box`, no reference to a role that does not exist, and `ruby -c` when ruby is installed |
 | `completion` | The generated completion script is valid bash and lists every command of `main()`, every `UTILITY_REGISTRY` tag and every flag of `parse_ansible_opts` |
 
 ```bash

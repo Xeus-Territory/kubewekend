@@ -1,8 +1,20 @@
+# VM settings per role: CPUs, memory in MB, and the box (image). Change them here, or from the CLI:
+#   ./scripts/setup.sh vagrant config                                          # show what will be created
+#   ./scripts/setup.sh vagrant config set <master|master-join|worker> --cpus N --memory MB --box NAME
+# Each role is one row: `master` is the static control-plane the others join. Raise memory to prevent "Error 137".
+# An existing VM picks up CPUs and memory on `vagrant reload`; a new box needs `vagrant destroy` and `up`.
+# Boxes must be installed (`vagrant box list`, `vagrant box add`). Keep one role per line: the CLI edits these lines.
+VM_SIZES = {
+  "master"      => { cpus: 3, memory: 3072, box: "ubuntu/jammy64" }, # k8s-master-machine
+  "master-join" => { cpus: 2, memory: 2048, box: "ubuntu/jammy64" }, # k8s-master-machine-1 and -2
+  "worker"      => { cpus: 1, memory: 1024, box: "ubuntu/jammy64" }, # k8s-worker-machine-1 to -3
+}.freeze
+
 Vagrant.configure("2") do |config|
   # # Handle multiple machine in one block of Vagrantfile
   # # https://developer.hashicorp.com/vagrant/docs/multi-machine
   config.vm.define "k8s-master-machine", primary: true do |config|
-    config.vm.box = "ubuntu/jammy64"
+    config.vm.box = VM_SIZES["master"][:box]
     config.vm.hostname = "k8s-master-machine"
     config.vm.communicator = "ssh"
     # Default enable 2222 for ssh communication (Add id: "ssh" to disable default)
@@ -30,9 +42,9 @@ Vagrant.configure("2") do |config|
 
     config.vm.provider "virtualbox" do |config|
       config.name = "k8s-master-machine"
-      # Change here when you need more memory to prevent Errors: 137 in Kubernetes
-      config.memory = 3072
-      config.cpus = 2
+      # Sizes and box come from VM_SIZES at the top of this file
+      config.memory = VM_SIZES["master"][:memory]
+      config.cpus = VM_SIZES["master"][:cpus]
     end
 
     # # Resize disk for primary storage
@@ -49,7 +61,7 @@ Vagrant.configure("2") do |config|
   # Example: vagrant up "/k8s-master-machine-[1-2]/" --provider=virtualbox
   (1..2).each do |i|
     config.vm.define "k8s-master-machine-#{i}" do |config|
-      config.vm.box = "ubuntu/jammy64"
+      config.vm.box = VM_SIZES["master-join"][:box]
       config.vm.hostname = "k8s-master-machine-#{i}"
       config.vm.communicator = "ssh"
       # Default enable 2222 for ssh communication (Add id: "ssh" to disable default)
@@ -79,8 +91,8 @@ Vagrant.configure("2") do |config|
 
       config.vm.provider "virtualbox" do |config|
         config.name = "k8s-master-machine-#{i}"
-        config.memory = 2048
-        config.cpus = 2
+        config.memory = VM_SIZES["master-join"][:memory]
+        config.cpus = VM_SIZES["master-join"][:cpus]
       end
 
       # # Resize disk for primary storage
@@ -98,7 +110,7 @@ Vagrant.configure("2") do |config|
   # Example: vagrant up "/k8s-worker-machine-[1-2]/" --provider=virtualbox
   (1..3).each do |i|
     config.vm.define "k8s-worker-machine-#{i}" do |config|
-      config.vm.box = "ubuntu/jammy64"
+      config.vm.box = VM_SIZES["worker"][:box]
       config.vm.hostname = "k8s-worker-machine-#{i}"
       config.vm.communicator = "ssh"
       # Default enable 2222 for ssh communication (Add id: "ssh" to disable default)
@@ -128,8 +140,8 @@ Vagrant.configure("2") do |config|
 
       config.vm.provider "virtualbox" do |config|
         config.name = "k8s-worker-machine-#{i}"
-        config.memory = 1024
-        config.cpus = 1
+        config.memory = VM_SIZES["worker"][:memory]
+        config.cpus = VM_SIZES["worker"][:cpus]
       end
 
       # # Resize disk for primary storage
@@ -166,8 +178,7 @@ Vagrant.configure("2") do |config|
   if ENV["SSH_KEY"].nil? || ENV["SSH_KEY"].empty?
     puts "SSH_KEY environment variable is not set or empty. Please set it to the name of your SSH key (without the .pub extension)."
     puts "E.g 1: Set SSH_KEY environment variable `export SSH_KEY=vmbox` or `SSH_KEY=vmbox vagrant ...`"
-    puts "E.g 2: Add SSH_KEY=vmbox to .env file and load it with `source .env` before running vagrant commands."
-    puts "E.g 3: Run export for .env file by `export $(grep -v '^#' .env | xargs)` to load all environment variables in .env file."
+    puts "E.g 2: Run export for .env file by `export $(grep -v '^#' .env | xargs)` to load all environment variables in .env file."
     exit 1
   end
   ssh_pub_key = File.readlines("#{Dir.home}/.ssh/#{ENV["SSH_KEY"]}.pub").first.strip

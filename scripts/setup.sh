@@ -46,6 +46,8 @@ source "$SCRIPT_DIR/lib/config_show.sh"
 source "$SCRIPT_DIR/lib/env.sh"
 # shellcheck source=lib/vagrant.sh
 source "$SCRIPT_DIR/lib/vagrant.sh"
+# shellcheck source=lib/vagrant_config.sh
+source "$SCRIPT_DIR/lib/vagrant_config.sh"
 # shellcheck source=lib/inventory.sh
 source "$SCRIPT_DIR/lib/inventory.sh"
 # shellcheck source=lib/network.sh
@@ -58,8 +60,6 @@ source "$SCRIPT_DIR/lib/k3s.sh"
 source "$SCRIPT_DIR/lib/rke2.sh"
 # shellcheck source=lib/quickstart.sh
 source "$SCRIPT_DIR/lib/quickstart.sh"
-# shellcheck source=lib/status.sh
-source "$SCRIPT_DIR/lib/status.sh"
 # shellcheck source=lib/doctor.sh
 source "$SCRIPT_DIR/lib/doctor.sh"
 # shellcheck source=lib/plan.sh
@@ -95,7 +95,6 @@ ${BOLD}COMMANDS${NC}
   ${CYAN}doctor${NC}         Check this machine, the configuration and the inventory before a setup
   ${CYAN}plan${NC}           Show what the next setup would build, without running anything
   ${CYAN}completion${NC}     Print a bash or zsh completion script
-  ${CYAN}status${NC}         Show overall project status
   ${CYAN}help${NC}           Show this help message
 
 ${BOLD}QUICK REFERENCE${NC}
@@ -169,7 +168,6 @@ main() {
         doctor)     cmd_doctor "$@" ;;
         plan)       cmd_plan "$@" ;;
         completion) cmd_completion "$@" ;;
-        status)     cmd_status ;;
         help|--help|-h) show_help ;;
         *)
             error "Unknown command: $cmd"
