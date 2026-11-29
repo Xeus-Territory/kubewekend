@@ -15,6 +15,8 @@ Every check prints `file:line: message` for each problem, so a failure points at
   stale-phrases   wording that was corrected once and must not come back (scripts/checks/stale-phrases.txt)
   cli             help screens and listings exit 0 with output; `config validate`, `plan` and `completion`;
                   --dry-run when ansible is installed
+  vagrant         the VM_SIZES block of the Vagrantfile that `vagrant config set` edits (CPUs, memory, box per role),
+                  and `ruby -c` when installed
   completion      the generated completion script is valid bash and lists every command of main(), every utility
                   tag of UTILITY_REGISTRY and every flag of parse_ansible_opts
 
@@ -30,7 +32,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-CHECKS = ["syntax", "shellcheck", "libs", "registry", "yaml-layout", "stale-phrases", "cli", "completion"]
+CHECKS = ["syntax", "shellcheck", "libs", "registry", "yaml-layout", "stale-phrases", "cli", "completion", "vagrant"]
 IGNORED_TAGS = {"always", "never", "all", "tagged", "untagged"}  # reserved Ansible tags, not utilities
 TEXT_SUFFIXES = {".md", ".yaml", ".yml", ".sh", ".j2", ".py", ".txt", ".cfg", ".env"}
 SKIP_DIRS = ("_site/", "vendor/", ".claude/", ".git/", "archives/", "examples/argocd-apps/archives/")
@@ -290,7 +292,8 @@ def check_cli(root):
     plain = [["help"], ["kind", "help"], ["k3s", "help"], ["rke2", "help"], ["config", "help"], ["versions", "help"],
              ["config", "--list"], ["config", "--list", "utils"], ["config", "validate"],
              ["doctor", "help"], ["plan", "help"], ["plan", "kind"], ["plan", "k3s"], ["plan", "rke2"], ["plan", "utils"],
-             ["completion", "help"], ["completion", "bash"], ["completion", "zsh"]]
+             ["completion", "help"], ["completion", "bash"], ["completion", "zsh"],
+             ["vagrant", "help"], ["vagrant", "config", "help"]]
     dry = [["kind", "setup", "--dry-run"], ["k3s", "setup", "--dry-run"], ["rke2", "setup", "--dry-run"],
            ["kind", "utils", "certmanager", "--dry-run"]]
     cases = plain + (dry if shutil.which("ansible-playbook") else [])
@@ -353,9 +356,53 @@ def check_completion(root):
     return problems
 
 
+def check_vagrant(root):
+    """`vagrant config set` edits the VM_SIZES lines: keep them in the shape it expects, and every machine on them."""
+    path = root / "Vagrantfile"
+    if not path.exists():
+        return []
+    problems, rows, used = [], {}, []
+    inside, start = False, None
+    for no, line in enumerate(path.read_text().splitlines(), 1):
+        if re.match(r"^VM_SIZES\s*=\s*\{", line):
+            inside, start = True, no
+            continue
+        if inside and line.startswith("}"):
+            inside = False
+            continue
+        code = line.split("#", 1)[0] if inside else line
+        if inside and code.strip():
+            m = re.match(r'^\s*"([A-Za-z_-]+)"\s*=>\s*\{\s*cpus:\s*\d+,\s*memory:\s*\d+,\s*box:\s*"[A-Za-z0-9._/-]+"\s*\},?\s*$', code)
+            if m:
+                rows[m.group(1)] = no
+            else:
+                problems.append(f'Vagrantfile:{no}: a VM_SIZES row must be `"role" => {{ cpus: N, memory: N, box: "NAME" }},` on one line: `vagrant config set` edits it')
+        if line.lstrip().startswith("#"):
+            continue
+        if re.match(r"^\s*config\.(memory|cpus)\s*=\s*\d", line):
+            problems.append(f"Vagrantfile:{no}: hard-coded size: use VM_SIZES[...], or `vagrant config set` does not change this machine")
+        if re.match(r'^\s*config\.vm\.box\s*=\s*["\']', line):
+            problems.append(f"Vagrantfile:{no}: hard-coded box: use VM_SIZES[...][:box], or `vagrant config set --box` does not change this machine")
+        used += [(role, no) for role in re.findall(r'VM_SIZES\["([A-Za-z_-]+)"\]', line)]
+    if start is None:
+        return problems + ["Vagrantfile:1: no VM_SIZES block: `vagrant config` and `vagrant config set` depend on it"]
+    for role in ("master", "master-join", "worker"):
+        if role not in rows:
+            problems.append(f'Vagrantfile:{start}: VM_SIZES has no "{role}" row')
+    for role, no in used:
+        if role not in rows:
+            problems.append(f'Vagrantfile:{no}: VM_SIZES["{role}"] is used but the block has no "{role}" row')
+    if shutil.which("ruby"):
+        r = run(["ruby", "-c", str(path)], root)
+        if r.returncode != 0:
+            m = re.search(r"Vagrantfile:\d+: .*", r.stderr)   # ruby repeats the path before the line number
+            problems.append(m.group(0) if m else "Vagrantfile: ruby -c reports a syntax error")
+    return problems
+
+
 FUNCS = {"syntax": check_syntax, "shellcheck": check_shellcheck, "libs": check_libs, "registry": check_registry,
          "yaml-layout": check_yaml_layout, "stale-phrases": check_stale_phrases, "cli": check_cli,
-         "completion": check_completion}
+         "completion": check_completion, "vagrant": check_vagrant}
 
 
 def main():

@@ -18,7 +18,7 @@ Common problems, what causes them, and how to fix them.
 
 **Cause:** not enough memory. RKE2 masters need at least 2 CPU and 2 GB RAM; utilities such as monitoring need more.
 
-**Fix:** raise `config.memory` / `config.cpus` in the `Vagrantfile` (or size the VPS up), then recreate the node. See [node sizing]({% link docs/getting-started/index.md %}#node-sizing).
+**Fix:** give the role more with `./scripts/setup.sh vagrant config set <master|master-join|worker> --memory MB` (or `--cpus N`), then `./scripts/setup.sh vagrant reload <machine>`; on a VPS, size the server up. See [node sizing]({% link docs/getting-started/index.md %}#node-sizing).
 
 ## A utility tag does nothing
 

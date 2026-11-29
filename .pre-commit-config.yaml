@@ -34,4 +34,4 @@ repos:
         entry: python3 scripts/checks/check_setup.py
         language: system
         pass_filenames: false
-        files: ^(scripts/(setup\.sh|lib/|checks/)|ansible/|README\.md$|docs/|\.pre-commit-config\.yaml$)
+        files: ^(scripts/(setup\.sh|lib/|checks/)|ansible/|README\.md$|docs/|Vagrantfile$|\.pre-commit-config\.yaml$)

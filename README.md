@@ -131,8 +131,9 @@ Size the VM / VPS before provisioning, a node with too little memory fails durin
 
 > [!NOTE]
 >
-> The [`Vagrantfile`](./Vagrantfile) defaults to 2 CPU / 3 GB RAM for master VMs and 1 CPU / 1 GB RAM for worker VMs. Installing utilities
-> (monitoring, GitOps, security, ...) needs more resources, so raise `config.memory` / `config.cpus` for those workflows.
+> The [`Vagrantfile`](./Vagrantfile) sets CPUs, memory and box (image) per role in its `VM_SIZES` block.
+> Installing utilities (monitoring, GitOps, security, ...) needs more resources than a bare cluster:
+> `./scripts/setup.sh vagrant config` shows the settings and `vagrant config set <master|master-join|worker> --cpus N --memory MB --box NAME` changes them (`--box` takes a box installed on this host).
 
 ### Kubewekend CLI (`setup.sh`)
 
@@ -165,7 +166,6 @@ Size the VM / VPS before provisioning, a node with too little memory fails durin
 | `rke2` | RKE2 cluster — standalone, HA, destroy, utilities |
 | `network` | VirtualBox NAT forwarding (hook-up / return) |
 | `config` | View / edit `master.yaml` and `worker.yaml` |
-| `status` | Project-wide status dashboard |
 | `quickstart` | Guided end-to-end workflows |
 | `doctor` | Check this machine, `master.yaml` and the inventory before a setup (read-only) |
 | `plan` | Show what the next setup would build and the commands to run (read-only) |
