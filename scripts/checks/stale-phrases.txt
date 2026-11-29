@@ -7,3 +7,6 @@ kindCluster_image	No playbook reads kindCluster_image: the Kind image is kindClu
 ha_master\.yaml	There is no ha_master.yaml: HA settings are in host_vars/master.yaml (highAvailability.dataStorage)
 example-todo-list-common|example-argocd-apps\b	These example files were removed: the Argo CD example no longer has a todo-list app or the argocd-apps sub-chart
 Traefik ?/ ?Ingress-Nginx|Traefik/Ingress-Nginx	Kubewekend supports Traefik only (ingress-nginx is archived)
+setup\.sh status\b	The status command was removed: use `setup.sh doctor` (is this ready?) or `setup.sh plan` (what would be built?)
+(?<!ha_)master_join	The VM role is called master-join (ha_master_join is the inventory group and keeps its name)	scripts/lib/vagrant_config.sh
+raise .?config\.memory	VM sizes live in the VM_SIZES block of the Vagrantfile: point readers to `setup.sh vagrant config set`

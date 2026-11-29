@@ -80,6 +80,12 @@ ZSH
 
 # Host names of the inventory, read when TAB is pressed
 _completion_hosts_function() {
+    # boxes installed on this host, listed when TAB is pressed after --box
+    cat <<'BOXES'
+_kubewekend_boxes() {
+    (cd / && vagrant box list 2>/dev/null) | awk '/\(virtualbox,/ { print $1 }'
+}
+BOXES
     printf '_kubewekend_hosts() {\n    local f="%s"\n' "$HOSTS_FILE"
     cat <<'HOSTS'
     [[ -f "$f" ]] && awk '/^\[/ { next } NF && $1 !~ /^#/ && /ansible_host=/ { print $1 }' "$f"
@@ -105,6 +111,8 @@ HEAD
     cat <<'MID'
     elif [[ "$prev" == "--host" || "$prev" == "-H" ]]; then
         words="$(_kubewekend_hosts)"
+    elif [[ "$prev" == "--box" ]]; then
+        words="$(_kubewekend_boxes)"
     else
         case "$cmd" in
 MID
@@ -127,13 +135,18 @@ _completion_arms() {
     for c in $(_completion_commands); do
         subs=$(_completion_subcommands "$c" | _completion_words)
         case "$c" in
-            help|status) continue ;;
+            help) continue ;;
             kind|k3s|rke2)
                 printf '        %s)\n            if (( pos == 2 )); then words="%s"\n' "$c" "$subs"
                 printf '            elif [[ "$sub" == "utils" ]]; then words="%s --list %s"\n' "$tags" "$flags"
                 printf '            else words="%s"; fi ;;\n' "$flags" ;;
             vagrant)
                 printf '        vagrant)\n            if (( pos == 2 )); then words="%s"\n' "$subs"
+                printf '            elif [[ "$sub" == "config" ]]; then\n'
+                printf '                if (( pos == 3 )); then words="show edit set"\n'
+                printf '                elif [[ "${COMP_WORDS[off+2]:-}" == "set" ]]; then\n'
+                printf '                    if (( pos == 4 )); then words="master master-join worker"; else words="--cpus --memory --box"; fi\n'
+                printf '                fi\n'
                 printf '            else words="k8s-master-machine k8s-worker-machine-1 k8s-worker-machine-2 k8s-worker-machine-3 $(_kubewekend_hosts)"; fi ;;\n' ;;
             inventory)
                 printf '        inventory)\n            if (( pos == 2 )); then words="%s"\n' "$subs"
