@@ -72,6 +72,7 @@
   - [Kubewekend Session Extra 5: Learn about the security model in Kubernetes](#kubewekend-session-extra-5-learn-about-the-security-model-in-kubernetes)
   - [Kubewekend Session Extra 6: Kubernetes Scaling in Action. Try to discovery the Service Mesh with Istio inside Kubewekend Cluster](#kubewekend-session-extra-6-kubernetes-scaling-in-action-try-to-discovery-the-service-mesh-with-istio-inside-kubewekend-cluster)
   - [Kubewekend Session Extra 7: GitOps from day 1 in Kubernetes with ArgoCD](#kubewekend-session-extra-7-gitops-from-day-1-in-kubernetes-with-argocd)
+  - [Kubewekend Session Extra 8: Build your first Helm Repository](#kubewekend-session-extra-8-build-your-first-helm-repository)
 
 </details>
 
@@ -703,3 +704,11 @@ Read full article about session at [Kubewekend Session Extra 6: Kubernetes Scali
 > This session makes the case for **GitOps** as a foundational Day-1 standard for both platform infrastructure and application delivery, examining where GitOps falls short when over-engineered, and how declarative control planes (like Crossplane and `kro`) alongside Agentic AI shape its next evolution. After comparing major GitOps candidates, we walk through my complete, battle-tested **Argo CD** blueprint: Hybrid **App of Apps + ApplicationSet** bootstrapping, Google Chat notifications, automated PR write-backs with `argocd-image-updater`, and a hands-on PKI/mTLS multi-cluster KinD lab powered by **`argocd-agent`**.
 
 Read full article about session at [Kubewekend Session Extra 7: GitOps from day 1 in Kubernetes with ArgoCD](https://wiki.xeusnguyen.xyz/Tech-Second-Brain/Personal/Kubewekend/Kubewekend-Session-Extra-7)
+
+### Kubewekend Session Extra 8: Build your first Helm Repository
+
+> [!NOTE]
+>
+> This session explores how Kubernetes applications are packaged and distributed, comparing plain YAML, Kustomize, and **Helm**, alongside self-hosted artifact storage options including **ChartMuseum**, **OCI Registries** (such as Harbor or GHCR), and **GitHub Pages**. You will build a complete, automated CI/CD release pipeline using **GitHub Actions** and **`helm/chart-releaser-action`** to package your custom Helm chart templates, publish versioned releases, and serve a live `index.yaml` chart repository directly from GitHub Pages.
+
+Read full article about session at [Kubewekend Session Extra 8: Build your first Helm Repository](htlltps://wiki.xeusnguyen.xyz/Tech-Second-Brain/Personal/Kubewekend/Kubewekend-Session-Extra-8)

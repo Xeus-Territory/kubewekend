@@ -56,4 +56,13 @@ Common problems, what causes them, and how to fix them.
 - [VMSetError: VirtualBox can't enable the AMD-V extension](https://wiki.xeusnguyen.xyz/Tech-Second-Brain/Operation-System/Linux/Awesome-Linux-Troubleshoot#vmseterror-virtualbox-cant-enable-the-amd-v-extension)
 - Use another Vagrantfile with `VAGRANT_VAGRANTFILE=Vagrantfile.ceph vagrant up <machine>` ([why](https://stackoverflow.com/questions/17308629/specify-vagrantfile-path-explicity-if-not-plugin)).
 
+## HCP Vagrant (Vagrant Cloud) is deprecated soon
+
+>[!WARNING]
+>HashiCorp is deprecating and shutting down HCP Vagrant (formerly Vagrant Cloud), with servers shutting down permanently on December 31, 2026. Read detail at [Vagrant - Deprecation of HCP Vagrant](https://developer.hashicorp.com/hcp/docs/vagrant/hcp-vagrant-eol)
+
+**Cause:** If you are new to use `Vagrant`, it can't pull the box when that isn't available with definied name in `Vagrantfile`.
+
+**Fix:** You can try to build the box for vagrant, or you can get the reference from another repository. Explore detail at [Link](https://wiki.xeusnguyen.xyz/Tech-Second-Brain/Personal/Awesome-Vagrant#convert-ova-to-vagrant-host).
+
 Still stuck? [Open an issue]({{ site.repo_url }}/issues/new/choose).
