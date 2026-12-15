@@ -366,11 +366,17 @@ utilities:
     # Driver for CSI (Container Storage Interface) support in the cluster
     # Recommendation: Use for production cluster
     # Reference: https://kubernetes-csi.github.io/docs/introduction.html
+    # GitHub: https://github.com/kubernetes-csi
+    # Driver: https://kubernetes-csi.github.io/docs/drivers.html
     csi:
+      enable: true
       # NFS CSI Driver: 
       # 1. nfs-subdir-external-provisioner: https://github.com/kubernetes-sigs/nfs-subdir-external-provisioner
       # 2. csi-driver-nfs: https://github.com/kubernetes-csi/csi-driver-nfs
-      nfs: false
+      nfs: true
+      # Object Storage CSI Driver (COSI)
+      # ref: https://github.com/kubernetes-sigs/container-object-storage-interface
+      cosi: true
     # Enable pod attach with PVC RWO (ReadWriteOnce)
     test:
       enable: true # true | false
@@ -431,14 +437,15 @@ utilities:
     sealedsecrets:
       enable: false
 
-    # A Database Operator for Schema Management and Migrations in Kubernetes
-    # GitHub: https://schemahero.io/
-    schemahero:
-      enable: false
+    # # A Database Operator for Schema Management and Migrations in Kubernetes (Unsupported)
+    # # GitHub: https://schemahero.io/
+    # schemahero:
+    #   enable: false
 
   # GitOps for the cluster
   # 1. ArgoCD: https://argo-cd.readthedocs.io/en/stable/ (Recommended)
   # 2. Flux: https://fluxcd.io/ (Recommended)
+  # Kubewekend Session Link: https://wiki.xeusnguyen.xyz/Tech-Second-Brain/Personal/Kubewekend/Kubewekend-Session-Extra-7
   gitops:
     enable: true
     type: "argocd"  # argocd | flux
@@ -463,13 +470,15 @@ utilities:
       ingressClass: "traefik"
       host: "kargo.kubewekend.local"
 
-  # Setup security for the cluster with various options for policy, RBAC, intelligence and identity management
-  # Read more about Kubernetes Security at
+  # Setup security for the cluster with various options part of Kubernetes Security, including tools for vulnerability scanning, 
+  # runtime security, and intrusion detection.
+  # NOTE: Kubewekend will support only Policy Engine for Kubernetes Security
   # 1. Best Practices and Techniques: https://medium.com/@josephsims1/enhancing-kubernetes-security-best-practices-and-techniques-c7eb2540f59b
   # 2. Kubernetes Security: https://kubernetes.io/docs/concepts/security/
   # 3. Kubernetes Security (Book): https://ioannisgk.com/wp-content/uploads/2023/12/Kubernetes-Security-and-Observability.pdf
   # 4. OWASP Kubernetes Security: https://cheatsheetseries.owasp.org/cheatsheets/Kubernetes_Security_Cheat_Sheet.html
   # 5. Kubernetes Security Tools: https://www.wiz.io/academy/container-security/top-kubernetes-security-tools
+  # 6. Kubewekend Session Link: https://wiki.xeusnguyen.xyz/Tech-Second-Brain/Personal/Kubewekend/Kubewekend-Session-Extra-5
   security:
     enable: true
     # Setup the Policy Engine for the cluster, with various options to implementation
@@ -483,57 +492,60 @@ utilities:
     policy:
       enable: true
       type: "kyverno"  # opa-gatekeeper | kyverno
-    # Identity tools for the cluster, including tools for managing user identities, access control, and authentication
-    # For Identity Broker, choose Dex and link with external identity providers, e.g: GitHub, Google, LDAP, etc (Recommended for simple setup)
-    # For fully managed identity and access management, you can use KeyCloak, Authentik, Ory, or more (Recommended for production with complex learn curve)
-    # About Dex case study: https://b-nova.com/en/home/content/dex-the-game-changer-in-app-authentication-see-how-it-works/
-    # Or more about another solutions:
-    # 1. https://supertokens.com/blog/sso-providers
-    # 2. https://www.cerbos.dev/blog/best-open-source-auth-tools-and-software-for-enterprises-2026
-    # 3. https://startwithidentity.com/articles/top-10-open-source-iam-solutions/
-    # Dex chart with ESO integration: https://github.com/wxops-idp/charts/tree/main/dexidp
-    identity:
-      enable: false
-      type: "dex"
-      host: "dex.local"
-      ingressClass: "traefik"
-    # For Kubernetes Authentication and Identity Management, including tools for managing user identities, access control, and authentication
-    # This option is not required you to modify OIDC flag of kube-apiserver, for another strategy called ImpersonationProxy
-    # Strategy: https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/
-    # Options: https://www.tremolo.io/post/kubernetes-authentication-comparing-solutions
-    # Dex case study: https://dexidp.io/docs/guides/kubernetes/
-    # Install CLI tool for testing OIDC authentication: kubelogin (kubectl oidc-login) and pinniped-cli
-    kubernetesAuth:
-      enable: false
-      # Kubewekend will support many ways for authentication in Kubernetes, but for configuration and 3rd party integration, 
-      # you can choose between one in two options:
-      # 1. With impersonation-proxy, via pinniped or OpenUnison
-      # 2. With oidc via kubeapi-server flag, or structured file (direct mode)
-      # 3. With authentication proxy, e.g: kube-oidc-proxy
-      # Options for OIDC, including direct mode via kubeapi-server or structured file
-      # Read more at: https://kubernetes.io/docs/reference/access-authn-authz/authentication/
-      # Flag (https://kubernetes.io/docs/reference/access-authn-authz/authentication/#configuring-the-api-server)
-      # Structured File (https://kubernetes.io/docs/reference/access-authn-authz/authentication/#using-authentication-configuration)
-      type: "impersonation-proxy" # impersonation-proxy | oidc (unsupported) | authentication-proxy (unsupported)
-      impersonationProxy:
-        # Options for impersonation-proxy, including pinniped or OpenUnison
-        # Read more at: https://pinniped.dev/ and openunison: https://openunison.github.io/
-        # Kubewekend is supported only Pinniped for only solution to provide Kubernetes authentication
-        # Pinniped Chart with Dex integration at: https://github.com/wxops-idp/charts/tree/main/pinniped
-        type: "pinniped" # pinniped
-        conf:
-          issuerUrl: "https://dex.local" # Issuer URL for OIDC, should be the same as Dex host when using Dex as OIDC provider
-          clientId: "your-client-id" # Client ID for OIDC, should be the same as Dex client ID when using Dex as OIDC provider
-          clientSecret: "your-client-secret" # Client Secret for OIDC, should be the same as Dex client secret when using Dex as OIDC provider
-    # For Kubernetes Security Intelligence and Runtime Security, including  tools for vulnerability scanning, runtime security, and intrusion detection
-    # Read more at: 
-    # 1. Kubernetes Runtime Security: https://www.sysdig.com/learn-cloud-native/what-is-runtime-security-in-kubernetes
-    # 2. Best Open-Source Kubernetes Security Tools: https://www.armosec.io/blog/best-open-source-kubernetes-security-tools/
-    # 3. Falco vs. Tetragon: https://medium.com/@mughal.asim/falco-vs-tetragon-a-runtime-security-showdown-for-kubernetes-a0e9fb9f30a0
-    # 4. Falco, Tetragon, KubeArmor, or Tracee? Choosing the Right Security Agent: https://www.youtube.com/watch?v=2FcOeTfmU3M
-    intelligence:
-      enable: false
-      type: "falco"  # falco | tetragon
+
+    # # Identity tools for the cluster, including tools for managing user identities, access control, and authentication (Unsupported)
+    # # For Identity Broker, choose Dex and link with external identity providers, e.g: GitHub, Google, LDAP, etc (Recommended for simple setup)
+    # # For fully managed identity and access management, you can use KeyCloak, Authentik, Ory, or more (Recommended for production with complex learn curve)
+    # # About Dex case study: https://b-nova.com/en/home/content/dex-the-game-changer-in-app-authentication-see-how-it-works/
+    # # Or more about another solutions:
+    # # 1. https://supertokens.com/blog/sso-providers
+    # # 2. https://www.cerbos.dev/blog/best-open-source-auth-tools-and-software-for-enterprises-2026
+    # # 3. https://startwithidentity.com/articles/top-10-open-source-iam-solutions/
+    # # Dex chart with ESO integration: https://github.com/wxops-idp/charts/tree/main/dexidp
+    # identity:
+    #   enable: false
+    #   type: "dex"
+    #   host: "dex.local"
+    #   ingressClass: "traefik"
+
+    # # For Kubernetes Authentication and Identity Management, including tools for managing user identities, access control, and authentication
+    # # This option is not required you to modify OIDC flag of kube-apiserver, for another strategy called ImpersonationProxy (Unsupported)
+    # # Strategy: https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/
+    # # Options: https://www.tremolo.io/post/kubernetes-authentication-comparing-solutions
+    # # Dex case study: https://dexidp.io/docs/guides/kubernetes/
+    # # Install CLI tool for testing OIDC authentication: kubelogin (kubectl oidc-login) and pinniped-cli
+    # kubernetesAuth:
+    #   enable: false
+    #   # Kubewekend will support many ways for authentication in Kubernetes, but for configuration and 3rd party integration, 
+    #   # you can choose between one in two options:
+    #   # 1. With impersonation-proxy, via pinniped or OpenUnison
+    #   # 2. With oidc via kubeapi-server flag, or structured file (direct mode)
+    #   # 3. With authentication proxy, e.g: kube-oidc-proxy
+    #   # Options for OIDC, including direct mode via kubeapi-server or structured file
+    #   # Read more at: https://kubernetes.io/docs/reference/access-authn-authz/authentication/
+    #   # Flag (https://kubernetes.io/docs/reference/access-authn-authz/authentication/#configuring-the-api-server)
+    #   # Structured File (https://kubernetes.io/docs/reference/access-authn-authz/authentication/#using-authentication-configuration)
+    #   type: "impersonation-proxy" # impersonation-proxy | oidc (unsupported) | authentication-proxy (unsupported)
+    #   impersonationProxy:
+    #     # Options for impersonation-proxy, including pinniped or OpenUnison
+    #     # Read more at: https://pinniped.dev/ and openunison: https://openunison.github.io/
+    #     # Kubewekend is supported only Pinniped for only solution to provide Kubernetes authentication
+    #     # Pinniped Chart with Dex integration at: https://github.com/wxops-idp/charts/tree/main/pinniped
+    #     type: "pinniped" # pinniped
+    #     conf:
+    #       issuerUrl: "https://dex.local" # Issuer URL for OIDC, should be the same as Dex host when using Dex as OIDC provider
+    #       clientId: "your-client-id" # Client ID for OIDC, should be the same as Dex client ID when using Dex as OIDC provider
+    #       clientSecret: "your-client-secret" # Client Secret for OIDC, should be the same as Dex client secret when using Dex as OIDC provider
+
+    # # For Kubernetes Security Intelligence and Runtime Security, including  tools for vulnerability scanning, 
+    # # runtime security, and intrusion detection (Unsupported)
+    # # 1. Kubernetes Runtime Security: https://www.sysdig.com/learn-cloud-native/what-is-runtime-security-in-kubernetes
+    # # 2. Best Open-Source Kubernetes Security Tools: https://www.armosec.io/blog/best-open-source-kubernetes-security-tools/
+    # # 3. Falco vs. Tetragon: https://medium.com/@mughal.asim/falco-vs-tetragon-a-runtime-security-showdown-for-kubernetes-a0e9fb9f30a0
+    # # 4. Falco, Tetragon, KubeArmor, or Tracee? Choosing the Right Security Agent: https://www.youtube.com/watch?v=2FcOeTfmU3M
+    # intelligence:
+    #   enable: false
+    #   type: "falco"  # falco | tetragon
 
   # Setup Monitoring and Observability for the cluster with Prometheus and Grafana Stack with various options
   # Explore more at: https://prometheus-operator.dev/ or https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack
@@ -549,28 +561,18 @@ utilities:
   # 5. https://hackmd.io/@XeusNguyen/rJk0lunAj
   # 6. https://oneuptime.com/blog/post/2026-01-21-loki-tempo-traces-correlation/view
   monitoring:
-    enable: false
-    type: "kube-prometheus-stack" # kube-prometheus-stack (Prometheus + Grafana)
+    enable: true
     namespace: "monitoring"
-    config:
-      # Prometheus
-      prometheus:
-        enable: true
-        storageClassName: "longhorn"
-        size: "5Gi"
-      # Grafana
-      grafana:
-        enable: true
-        ingress:
-          enable: true
-          ingressClass: "traefik"
-          host: "grafana.local"
-        persistence:
-          enable: true
-          storageClassName: "longhorn"
-          size: "1Gi"
-        # Enable Grafana Operator for better management of Grafana instances and dashboards
-        operator: false
+
+    # Global StorageClass for every PVC of the monitoring stack (Prometheus, Grafana, Loki, Alertmanager, Tempo, Pyroscope)
+    # Change it here only: there is no per-component class
+    # Leave it empty ("") or remove the key to use the default StorageClass of the cluster (it needs exactly one default)
+    storageClassName: "standard" # standard (kind) | local-path (setup or k3s) | longhorn (setup) | "" (empty for using default)
+
+    # Prometheus
+    prometheus:
+      enable: true
+      size: "5Gi"
       # Prometheus Scraping
       scraping:
         enable: true # Enable all scraping for the cluster
@@ -583,14 +585,29 @@ utilities:
         kubeScheduler: false
         kubeProxy: false
 
+    # Grafana
+    grafana:
+      enable: true
+      ingress:
+        enable: true
+        ingressClass: "traefik"
+        host: "grafana.kubewekend.local"
+      persistence:
+        enable: true
+        size: "1Gi"
+      # Enable Grafana Operator for better management of Grafana instances and dashboards
+      operator: false
+
     # APM for the cluster as Observability agent collector for Metrics, Logs, Traces and several stuff of Application
     # With Grafana Ecosystem, Grafana Alloy is the standard
+    # 1. Grafana Alloy: https://grafana.com/docs/alloy/latest/
+    # 2. OpenTelemetry Collector: https://opentelemetry.io/docs/collector/
+    # 3. Grafana Beyla: https://grafana.com/docs/beyla/latest/ (Kernel level)
     apm:
       enable: true
-      type: "alloy" # alloy (compatible with OpenTelemetry Collector)
       namespace: "monitoring"
       config:
-        clusterName: "kubeweekend" # Cluster name for labeling and identification in monitoring and observability tools
+        clusterName: "kubewekend" # Cluster name for labeling and identification in monitoring and observability tools
         collected:
           logs:
             enable: true
@@ -606,16 +623,22 @@ utilities:
 
     # Setup logging for the cluster
     # Alternative logging solutions are also available Fluentd/FluentBit, Filebeat, ELK, EFK, ...
+    # 1. Loki: https://grafana.com/docs/loki/latest/
+    # 2. Fluentd: https://docs.fluentd.org/
+    # 3. FluentBit: https://docs.fluentbit.io/manual/
     logging:
       enable: true
-      type: "loki"  # loki
       namespace: "monitoring"
       config:
-        # With Alloy APM as collector, you can change the promtail legacy to alloy for better integration
-        # But Loki also able to collect logs with promtail, fluentbit, fluentd, filebeat, etc
-        collector:
-          enable: false
-          type: "promtail" # promtail | fluentbit
+        # # With Alloy APM as collector, you can change the promtail legacy to alloy for better integration (Unsupported, Only Alloy)
+        # # But Loki also able to collect logs with promtail, fluentbit, fluentd, filebeat, etc
+        # # 1. Promtail (Deprecated): https://grafana.com/docs/loki/latest/send-data/promtail/
+        # # 2. Fluentbit: https://grafana.com/docs/loki/latest/send-data/fluentbit/
+        # # 3. Fluentd: https://grafana.com/docs/loki/latest/send-data/fluentd/
+        # # 4. Filebeat: https://grafana.com/docs/loki/latest/send-data/logstash/
+        # collector:
+        #   enable: false
+        #   type: "promtail" # promtail | fluentbit
         deploymentMode: "SingleBinary"
         msgSize:
           server:
@@ -632,36 +655,37 @@ utilities:
           type: "filesystem" # filesystem
           persistence:
             enable: true
-            storageClassName: "longhorn"
             size: "5Gi"
         # Enable tracing for Loki, which is useful for debugging and performance analysis of Loki itself, 
         # and also for better integration with Tempo and other tracing solutions in the cluster
         tracing: true
-        # Enable pattern_ingester
-        pattern_ingester: false
         # ruler
         ruler:
           enable: false
           persistence:
             enable: true
-            storageClassName: "longhorn"
             size: "1Gi"
 
-    # Setup alerting/On-call for the cluster
-    # Alternative alerting like Gatus (https://github.com/TwiN/gatus)
+    # Setup alerting/On-call for the cluster (Alertmanager)
+    # Alternative alerting like Gatus
+    # 1. Alertmanager: https://prometheus.io/docs/alerting/latest/alertmanager/
+    # 2. Gatus: https://github.com/TwiN/gatus
     alertmanager:
       enable: true
       config:
-        notification: "slack" # slack | email
-        oncall:
-          enable: false
-          type: "pagerduty"  # pagerduty
+        # Configuration Notification and Oncall (Unsupported)
+        # notification: "slack" # slack | email
+        # oncall:
+        #   enable: false
+        #   type: "pagerduty"  # pagerduty
         persistence:
-          storageClassName: "longhorn"
           size: "1Gi"
 
     # Tracing for the cluster (Tempo)
     # Alternative solutions are also available OpenTelemetry Collector with various exporters (Jaeger, Zipkin, etc)
+    # 1. Tempo: https://grafana.com/docs/tempo/latest/
+    # 2. Zipkin: https://zipkin.io/
+    # 3. Jaeger: https://www.jaegertracing.io/
     # Explore more about Tempo Link with Log and Profile in Grafana
     # Traces in Explore: https://grafana.com/docs/grafana/latest/visualizations/explore/trace-integration/
     # Traces to Profiles: https://grafana.com/docs/pyroscope/latest/configure-client/trace-span-profiles/
@@ -673,62 +697,114 @@ utilities:
       config:
         persistence:
           enable: true
-          storageClassName: "longhorn"
           size: "5Gi"
         msgSize:
           server:
             recv: 16777216 # 16MB (In bytes)
             send: 16777216 # 16MB (In bytes)
 
-    # Profiling for the cluster
-    # Alternative solutions are also available skywalking (https://skywalking.apache.org/))
+    # Profiling for the cluster (Pyroscope)
+    # Alternative solutions are also available skywalking
+    # 1. Pyroscope: https://grafana.com/docs/pyroscope/latest/
+    # 2. Skywalking: https://skywalking.apache.org/
     profiling:
       enable: true
-      type: "pyroscope"  # pyroscope
       namespace: "monitoring"
       config:
         persistence:
           enable: true
-          storageClassName: "longhorn"
           size: "5Gi"
 
   # Setup service mesh for the cluster, with various options for different use cases and requirements
-  # Note: Kubewekend only support Istio for service mesh setup
+  # Note: Kubewekend only support Istio for service mesh setup. It will run data plane in both mode sidecar and ambient.
+  # read more at: https://wiki.xeusnguyen.xyz/Tech-Second-Brain/Personal/Kubewekend/Kubewekend-Session-Extra-6
   # Alternative service mesh solutions are also available Linkerd, Cilium Service Mesh, Kong Mesh, Open Service Mesh (OSM), etc
   # Read more about article comparison between service mesh
   # https://mkdev.me/posts/the-best-service-mesh-linkerd-vs-kuma-vs-istio-vs-consul-connect-comparison-cilium-and-osm-on-top
+  # 1. Istio: https://github.com/istio/istio
+  # 2. Linkerd: https://github.com/linkerd/linkerd2
   serviceMesh:
-    enable: false
-    type: "istio"  # istio
-    dataplane:
-      mode: "sidecar" # sidecar | ambient
+    enable: true
 
-  # Setup DNS for the cluster for external domain resolution (AWS Route53, Cloudflare, Google Cloud DNS, etc)
-  # Explore more at: https://github.com/kubernetes-sigs/external-dns
-  # Recommendation: Use for production cluster
-  dns:
-    enable: false
-    type: "external-dns"  # external-dns
-
-  # Setup Global Load Balancer for the cluster with k8gb, Explore more at: https://github.com/k8gb-io/k8gb
-  # Recommendation: Use for production cluster with multi-cluster setup, automatic failover and global traffic management requirements
-  glb:
-    enable: false
-    type: "k8gb"  # k8gb
-
-  # Object Storage
+  # Object Storage in Kubernetes
+  # Explore Production-ready for object storage with
+  # 1. SeaweedFS: https://github.com/seaweedfs/seaweedfs
+  # 2. Garage: https://garagehq.deuxfleurs.fr/
+  # 3. MinIO: https://min.io/
+  # 4. RustFS: https://github.com/rustfs/rustfs
+  # 5. CubeFS: https://github.com/cubefs/cubefs
+  # 6. Ceph RGW (Rook): https://docs.ceph.com/en/latest/radosgw/
+  # 7. ApacheOzone: https://github.com/apache/ozone
+  # Discussion: https://www.reddit.com/r/selfhosted/comments/1s4z2ux/s3_storage_benchmark_round_3_minio_vs_seaweedfs/
   objectStorage:
-    enable: false
-    # Explore Production-ready for object storage with
-    # 1. SeaweedFS: https://github.com/seaweedfs/seaweedfs
-    # 2. Garage: https://garagehq.deuxfleurs.fr/
-    # 3. MinIO: https://min.io/ (Recommended for production cluster)
-    # Other solutions: rustfs (https://github.com/rustfs/rustfs), (cubefs) https://github.com/cubefs/cubefs
-    # Discussion: https://www.reddit.com/r/selfhosted/comments/1s4z2ux/s3_storage_benchmark_round_3_minio_vs_seaweedfs/
-    type: "seaweedfs"  # seaweedfs | garage | minio
-    namespace: "seaweedfs"
-    host: "seaweedfs.local"
+    enable: true
+    type: "seaweedfs" # garage | seaweedfs
     ingressClass: "traefik"
+    storageClassName: "standard" # standard (kind) | local-path (setup or k3s) | longhorn (setup) | "" (empty for using default)
+    # Garage is a S3-compatible object store for small self-hosted geo-distributed deployments.
+    # Helm Chart: https://artifacthub.io/packages/helm/garage/garage
+    garage:
+      # Full documentation configuration for Garage at: https://garagehq.deuxfleurs.fr/documentation/reference-manual/configuration/
+      # Garage support several dbEngines for storage, you can choose them for better performance and reliability.
+      # ref: https://garagehq.deuxfleurs.fr/documentation/reference-manual/configuration/#db_engine
+      dbEngine: "lmdb" # lmdb | sqlite
+      # NOTE: Garage is a S3-compatible object storage, so you can use any S3 client to access it, e.g: AWS CLI, s3cmd, rclone, etc
+      # Read more at: https://garagehq.deuxfleurs.fr/documentation/quick-start/
+      # For production, you should use a domain name with SSL certificate for secure access to the object storage
+      s3Web:
+        host: "s3-web.kubewekend.local"
+        wildcard: "*.s3-web.kubewekend.local"
+        rootDomain: ".s3-web.kubewekend.local"
+      webAdmin:
+        host: "garage.kubewekend.local"
+      s3API:
+        # Region of Garage, you define what you want and use when use to querry with awscli
+        region: "garage"
+        host: "s3.kubewekend.local"
+        wildcard: "*.s3.kubewekend.local"
+        rootDomain: ".s3.kubewekend.local"
+      persistence:
+        metaSize: "100Mi"
+        dataSize: "100Mi"
+    # SeaweedFS is a distributed storage system for object storage (S3), file systems, Iceberg table buckets, 
+    # and Lance vector buckets, designed to handle billions of files with O(1) disk access and effortless horizontal scaling.
+    # Helm Chart: https://artifacthub.io/packages/helm/seaweedfs/seaweedfs
+    # Helm Chart Recipes: https://github.com/seaweedfs/seaweedfs/wiki/Helm-Chart-Recipes
+    # SeaweedFS Storage Components
+    # - Master (In-Memory + Raft): Tracks where data volumes live across the cluster so requests know which server to hit.
+    # - Filer (LevelDB, Postgres, etcd, TiKV, etc.): Tracks what files and S3 buckets exist (names, folders, permissions) and maps them to internal file IDs.
+    # - Volume (.dat blobs + .idx needle index): Stores the actual raw file bytes sequentially on disk and looks up their exact byte offset in one read.
+    # SedweedFS provide the staless protocol/UI layers built on these storage components
+    # `s3` (protocol gateway) and `admin` (webUI) 
+    seaweedfs:
+      master:
+        data:
+          type: "persistentVolumeClaim"
+          size: "1Gi"
+      volume:
+        dataDirs:
+          name: data
+          type: "persistentVolumeClaim"
+          size: "1Gi"
+          maxVolumes: 0
+      filer:
+        data:
+          type: "persistentVolumeClaim"
+          size: "1Gi"
+      s3:
+        credentials:
+          admin:
+            accessKey: admin
+            secretKey: kubewekend
+          read:
+            accessKey: read
+            secretKey: kubewekend
+        host: "s3.kubewekend.local" 
+      admin:
+        host: "seaweedfs.kubewekend.local"
+        # The admin UI refuses to start on a non-loopback address without a password (chart admin.secret.adminPassword)
+        # Login with the user `admin` and this password
+        password: kubewekend
 
   # Setup IDP (Internal Development Platform) integration for the cluster
   # An Internal Developer Platform (IDP) is built by a platform team to build golden paths and enable developer self-service
@@ -736,59 +812,41 @@ utilities:
   # Youtube Video and Trend:
   # 1. What is an Internal Developer Platform? - https://www.youtube.com/watch?v=w7hPRaPIKlU
   # 2. Internal Developer Platform (IDP) - https://www.youtube.com/playlist?list=PLyicRj904Z9_50dH2eD5prLZ8b9A-fdgt
+  # 3. Backstage (Portal): https://github.com/backstage/backstage (Use when your-team encourage to build the own portal with several development)
+  # 4. Crossplane (Control Plane): https://github.com/crossplane/crossplane (Recommended)
   idp:
-    enable: false
-    portal:
-      enable: false
-      type: "backstage"
+    enable: true
+    # Crossplane is an open-source control plane that enables platform teams to assemble infrastructure from multiple vendors into a single API, 
+    # and expose higher-level self-service APIs for application teams to consume. You can find more examples, and packages at these links:
+    # 1. https://www.wxops.cloud/ for Crossplane function and packages of W'xOps IDP
+    # 2. https://github.com/crossplane-contrib for Crossplane Community Packages
+    # 3. https://github.com/upbound for Upbound Crossplane Packages.
+    # 4. https://modelplane.ai/
+    # 5. https://marketplace.upbound.io/
+    crossplane:
+      enable: true
 
-  # Setup Controller for Scaling functionality in K8s
+  # Setup metrics-server for the Resource Metrics API (`kubectl top` and the HPA)
+  # GitHub: https://github.com/kubernetes-sigs/metrics-server
+  # Kind does not ship it. K3s and RKE2 already bundle their own metrics-server, so leave it disabled for them
+  metricsServer:
+    enable: true
+    # Kind kubelets use self-signed serving certificates: metrics-server needs `--kubelet-insecure-tls` to scrape them
+    kubeletInsecureTLS: true
+
+  # Setup Controller for Scaling functionality in K8s (Keda)
   # GitHub: https://github.com/kubernetes/autoscaler
   # Article: https://www.cloudpilot.ai/en/blog/k8s-autoscaling-comparison/
+  # 1. HPA (Horizontal Pod Autoscaler - Default Enable): https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+  # 2. VPA (Vertical Pod Autoscaler - Not GA yet): https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/
+  # Docs: https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler
+  # Chart: https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler/charts/vertical-pod-autoscaler
+  # 3. Node Autoscaler: https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/
+  # 4. KEDA (Kubernetes Event-driven Autoscaling): https://keda.sh/
   scaling:
-    # Horizontal Pod Autoscaler (Auto Enable as Cluster Feature)
-    # Default Kubernetes HPA: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
-    # KEDA: https://keda.sh/
+    enable: true
     keda:
-      enable: false
-    # Vertical Pod Autoscaler (Not GA yet)
-    # Default Kubernetes VPA: https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/
-    # Docs: https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler
-    # Chart: https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler/charts/vertical-pod-autoscaler
-    vpa:
-      enable: false
-
-  # Backup and Restore for the cluster
-  # velero: https://velero.io/
-  # etcd-snapshot: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/#backing-up-an-etcd-cluster 
-  backupRestore:
-    enable: false
-    type: "velero"  # velero | etcd-snapshot
-
-  # Chaos engineering for the cluster
-  chaosEngineering:
-    enable: false
-    type: "litmus"  # litmus | chaos-mesh
-
-  # Customize scheduler for the cluster
-  scheduler:
-    enable: false
-    type: "koordinator"  # volcano | descheduler | koordinator
-
-  # For the cluster to run the in-cluster workflow and pipeline
-  workflow:
-    enable: false
-    type: "argo-workflows"  # argo-workflows | tekton
-
-  # Rollout management for the cluster
-  rollout:
-    enable: false
-    type: "argo-rollouts"  # argo-rollouts (compatible with argocd) | flagger (compatible with flux)
-
-  # GPU Support for the cluster
-  gpu:
-    enable: false
-    type: "hami"  # gpu-operator | hami | kai-scheduler
+      enable: true
 
   # Operator for cluster management and automation, with various options for different use cases and requirements
   # E.g: Database (PostgreSQL, MongoDB), Messaging (RabbitMQ, Kafka), Cache (Redis, Memcached), etc
@@ -796,14 +854,8 @@ utilities:
   # Find more at: https://operatorhub.io/ or https://artifacthub.io/packages/search?org=operator-framework&sort=relevance&page=1
   # If you want to any helm-chart, I also recommend using Bitami's Helm with multiple references, at: https://artifacthub.io/packages/search?repo=bitnami&sort=relevance&page=1
   operator:
-    enable: false
-    # You can operate for multiple database with one operator, like
-    # 1. Kubeblocks: https://kubeblocks.io/
-    # 2. Aiven: https://aiven.io/
-    full:
-      enable: false
-      type: "kubeblocks"  # kubeblocks | aiven
-    # Operators for deploying and managing stateful applications for PostgreSQL
+    enable: true
+    # Operators for deploying and managing stateful applications for PostgreSQL (CNPG CloudNativePG)
     # Explore more at:
     # 1. CloudNativePG (CNPG): https://cloudnative-pg.io/ (Recommended)
     # 2. Percona PostgreSQL Operator: https://docs.percona.com/percona-operator-for-postgresql/2.9.0/index.html
@@ -814,37 +866,153 @@ utilities:
     # 4. Bitnami PostgreSQL: https://github.com/bitnami/charts/tree/main/bitnami/postgresql
     # 5. Bitnami PostgreSQL HA: https://github.com/bitnami/charts/tree/main/bitnami/postgresql-ha
     postgresql:
-      enable: false
-      type: "cnpg" # cnpg (CloudNativePG) | percona (Percona PostgreSQL Operator)
-    # Operators for deploying and managing stateful applications for MongoDB
-    # Explore more at:
-    # 1. MongoDB Community Operator: https://github.com/mongodb/mongodb-kubernetes
-    # 2. Percona MongoDB Operator: https://docs.percona.com/percona-operator-for-mongodb/index.html
-    mongodb:
-      enable: false
-      type: "community"  # community (MongoDB Community Operator) | percona (Percona MongoDB Operator)
-    # Operators for deploying and managing stateful applications for Elasticsearch and OpenSearch
-    # Explore more at:
+      enable: true
+      # Demo cluster (CNPG Cluster), applied from the template cnpg-demo.yaml.j2 into its own namespace.
+      # It stays small by default: one instance, no synchronous replication.
+      demo:
+        enable: true
+        name: "cluster-demo"
+        namespace: "postgresql-demo"
+        version: 16                  # PostgreSQL major version (image ghcr.io/cloudnative-pg/postgresql:<version>)
+        instances: 1                 # 1 primary + (instances - 1) replicas
+        storageClass: ""             # standard (kind) | local-path (setup or k3s) | longhorn (setup) | "" (empty for using default)
+        storageSize: "1Gi"
+        resources:                   # Used for both requests and limits
+          cpu: "100m"
+          memory: "256Mi"
+        # Synchronous replication needs instances > number (for example instances: 3 with number: 1)
+        synchronous:
+          enable: false
+          method: "any"              # any (quorum) | first (priority)
+          number: 1
+
+    # Operators for deploying and managing stateful applications for Elasticsearch and OpenSearch (Opensearch)
     # 1. ECK (Elastic Cloud on Kubernetes): https://operatorhub.io/operator/elastic-cloud-eck
     # 2. OpenSearch Operator: https://github.com/opensearch-project/opensearch-k8s-operator
-    search:
-      enable: false
-      type: "elasticsearch"  # elasticsearch | opensearch
-    # Operators for deploying and managing stateful applications for Messaging, including RabbitMQ and Kafka
-    # Explore more at:
-    # 1. RabbitMQ: https://github.com/rabbitmq/cluster-operator
-    # 2. Kafka (Strimzi): https://github.com/strimzi/strimzi-kafka-operator
-    messaging:
-      enable: false
-      type: "rabbitmq"  # rabbitmq (Recommended))
-    kafka:
-      enable: false
-      type: "strimzi"  # strimzi (Recommended)
-    # Operators for deploying and managing stateful applications for Cache, including Redis and Memcached
-    # Explore more at:
-    # 1. Redis Operator: https://github.com/ot-container-kit/redis-operator
-    # 2. Memcached: https://artifacthub.io/packages/helm/bitnami/memcached
-    # 3. Valkey Operator: https://artifacthub.io/packages/helm/bitnami/valkey
-    cache:
-      enable: false
-      type: "redis"  # redis | memcached | valkey
+    opensearch:
+      enable: true
+      # Demo cluster (OpenSearchCluster), applied from the template opensearch-demo.yaml.j2 into its own namespace.
+      # It stays small by default: one node and one Dashboards replica. Login as admin with the random password that the operator
+      # stores in the Secret <name>-admin-password of the demo namespace.
+      demo:
+        enable: true
+        name: "opensearch-demo"
+        namespace: "opensearch-demo"
+        version: "3"                 # OpenSearch and Dashboards version (string, major or full such as "3.0.0")
+        replicas: 1                  # Nodes with roles cluster_manager + data
+        storageClass: ""             # standard (kind) | local-path (setup or k3s) | longhorn (setup) | "" (empty for using default)
+        diskSize: "1Gi"
+        resources:                   # Used for both requests and limits
+          cpu: "250m"
+          memory: "1Gi"
+        dashboards:
+          enable: true
+          replicas: 1
+          resources:
+            cpu: "100m"
+            memory: "512Mi"
+
+    # # Multiple database with one operator (Unsupported)
+    # # 1. Kubeblocks: https://kubeblocks.io/
+    # # 2. Aiven: https://aiven.io/ (Enterprise)
+    # # 3. Openeverest: https://github.com/openeverest/openeverest
+    # full:
+    #   enable: false
+    #   type: "kubeblocks"  # kubeblocks | openeverest
+
+    # # Operators for deploying and managing stateful applications for MongoDB (Kubewekend will not support MongoDB, 
+    # # you can try with PostgreSQL run documents (jsonb) format instead) (Unsupported)
+    # # Explore more at:
+    # # 1. MongoDB Community Operator: https://github.com/mongodb/mongodb-kubernetes
+    # # 2. Percona MongoDB Operator: https://docs.percona.com/percona-operator-for-mongodb/index.html
+    # # 3. DocumentDB: https://github.com/documentdb/documentdb-kubernetes-operator
+    # mongodb:
+    #   enable: false
+    #   type: "community"  # community (MongoDB Community Operator) | percona (Percona MongoDB Operator)
+
+    # # Operators for deploying and managing stateful applications for Messaging, including RabbitMQ and Kafka (Unsupported)
+    # # NOTE: Kubewekend will support Strimzi only for Kafka Operator
+    # # Explore more at:
+    # # 1. RabbitMQ: https://github.com/rabbitmq/cluster-operator
+    # # 2. Kafka (Strimzi): https://github.com/strimzi/strimzi-kafka-operator
+    # # 3. NATS (NACK): https://github.com/nats-io/nack
+    # messaging:
+    #   enable: false
+    #   type: "rabbitmq"  # rabbitmq (Recommended))
+    # kafka:
+    #   enable: false
+    #   demoCluster: false
+
+    # # Operators for deploying and managing stateful applications for Cache, including Redis and Memcached (Unsupported)
+    # # NOTE: Kubewekend will support Valkey only for Cache Operator
+    # # Explore more at:
+    # # 1. Redis Operator: https://github.com/ot-container-kit/redis-operator
+    # # 2. Memcached: https://artifacthub.io/packages/helm/bitnami/memcached
+    # # 3. Valkey Operator: https://artifacthub.io/packages/helm/bitnami/valkey
+    # cache:
+    #   enable: false
+    #   demoCluster: false
+
+  # # Setup DNS for the cluster for external domain resolution (AWS Route53, Cloudflare, Google Cloud DNS, etc) (Unsupported)
+  # # Explore more at: https://github.com/kubernetes-sigs/external-dns
+  # # Recommendation: Use for production cluster
+  # dns:
+  #   enable: false
+  #   type: "external-dns"  # external-dns
+
+  # # Setup Global Load Balancer for the cluster with k8gb, Explore more at: https://github.com/k8gb-io/k8gb (Unsupported)
+  # # Recommendation: Use for production cluster with multi-cluster setup, automatic failover and global traffic management requirements
+  # glb:
+  #   enable: false
+  #   type: "k8gb"  # k8gb
+
+  # # Backup and Restore for the cluster (Unsupported)
+  # # ref: https://www.youtube.com/watch?v=OzoC-wGfBnw
+  # # velero: https://velero.io/
+  # # etcd-snapshot: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/#backing-up-an-etcd-cluster 
+  # backupRestore:
+  #   enable: false
+  #   type: "velero"  # velero
+
+  # # Chaos engineering for the cluster (Unsupported)
+  # # ref: https://www.cncf.io/blog/2019/11/06/cloud-native-chaos-engineering-enhancing-kubernetes-application-resiliency/
+  # # 1. litmuschaos: https://github.com/litmuschaos/litmus
+  # # 2. chaos-mesh: https://github.com/chaos-mesh/chaos-mesh
+  # chaosEngineering:
+  #   enable: false
+  #   type: "litmus"  # litmus | chaos-mesh
+
+  # # Customize scheduler for the cluster (Unsupported)
+  # # ref: https://kubernetes.io/docs/reference/scheduling/config/ and https://kubernetes.io/docs/tasks/extend-kubernetes/configure-multiple-schedulers/
+  # # 1. volcano: a Kubernetes-native batch scheduling system. https://github.com/volcano-sh/volcano
+  # # 2. descheduler: a Kubernetes descheduler that evicts pods to improve cluster resource utilization. https://github.com/kubernetes-sigs/descheduler
+  # # 3. koordinator: a QoS based scheduling system for hybrid orchestration workloads on Kubernetes. https://github.com/koordinator-sh/koordinator
+  # scheduler:
+  #   enable: false
+  #   type: "koordinator"  # volcano | descheduler | koordinator
+
+  # # For the cluster to run the in-cluster workflow and pipeline (Unsupported)
+  # # Note: Kubewekend only support Argo Workflows for only workflow and pipeline in Kubernetes.
+  # # 1. Argo Workflows: https://argo-workflows.readthedocs.io/en/latest/
+  # # 2. Tekton: https://tekton.dev/
+  # # 3. Jenkins X: https://jayex.io/
+  # workflow:
+  #   enable: false
+  #   type: "argo-workflows"  # argo-workflows | tekton
+
+  # # Rollout management for the cluster (Prgressive Delivery) (Unsupported)
+  # # 1. Argo Rollouts: https://argo-rollouts.readthedocs.io/en/stable/
+  # # 2. Flagger: https://docs.flagger.app/
+  # # 3. Spinnaker: https://spinnaker.io/docs/concepts/
+  # rollout:
+  #   enable: false
+  #   type: "argo-rollouts"  # argo-rollouts (compatible with argocd) | flagger (compatible with flux)
+
+  # # GPU Scheduler Support for Kubernetes cluster (Unsupported)
+  # # Kubewekend Session Link: https://wiki.xeusnguyen.xyz/Tech-Second-Brain/Personal/Kubewekend/Kubewekend-Session-Extra-2#setup-gpu-worker-
+  # # 1. GPU Operator: https://github.com/NVIDIA/gpu-operator
+  # # 2. HAMi: https://project-hami.io/docs
+  # # 3. KAI-Scheduler: https://github.com/kai-scheduler/KAI-Scheduler
+  # gpu:
+  #   enable: false
+  #   type: "hami"  # gpu-operator | hami | kai-scheduler

@@ -83,7 +83,7 @@ Every utility is one tag on `<distribution> utils`, configured in [`master.yaml`
   <div class="kw-card"><strong>Storage</strong><span>Longhorn or local-path-provisioner, with a PVC test</span></div>
   <div class="kw-card"><strong>Secrets</strong><span>Vault or OpenBao (dev / standalone), External Secrets</span></div>
   <div class="kw-card"><strong>GitOps</strong><span>Argo CD (+ Image Updater) or Flux (+ Weave GitOps), Kargo</span></div>
-  <div class="kw-card"><strong>Security</strong><span>Kyverno or OPA Gatekeeper, Dex identity provider</span></div>
+  <div class="kw-card"><strong>Security</strong><span>Kyverno or OPA Gatekeeper policy engines</span></div>
   <div class="kw-card"><strong>Observability</strong><span>Prometheus, Grafana, Alloy, Loki, Tempo, Pyroscope</span></div>
   <div class="kw-card"><strong>Service mesh</strong><span>Istio (sidecar mode)</span></div>
   <div class="kw-card"><strong>Dashboards</strong><span>Headlamp, Kubernetes Dashboard, Rancher</span></div>

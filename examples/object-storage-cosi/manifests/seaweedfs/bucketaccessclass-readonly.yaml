@@ -1,0 +1,10 @@
+# A second kind of key. The "accessPolicy" parameter is specific to the SeaweedFS driver:
+# readwrite (the default) | readonly | readwrite-governance-bypass | public-read
+apiVersion: objectstorage.k8s.io/v1alpha1
+kind: BucketAccessClass
+metadata:
+  name: seaweedfs-readonly
+driverName: seaweedfs.objectstorage.k8s.io
+authenticationType: KEY
+parameters:
+  accessPolicy: readonly

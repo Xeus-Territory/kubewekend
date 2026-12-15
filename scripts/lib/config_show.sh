@@ -158,9 +158,9 @@ config_show_master() {
     _row "TLS SANs"         "$tlssans"
 
     # ---- UTILITIES ----------------------------------------------------------
-    _sec "UTILITIES"
-
+    # One row per tag of UTILITY_REGISTRY (scripts/lib/utilities.sh); `config --list utils` shows every option with its value
     local u_ing u_gw u_cm u_dash u_stor u_sec u_git u_ext u_security u_mon u_svcmesh
+    local u_metrics u_scaling u_idp u_objstore u_operator
     u_ing=$(     echo "$util" | _ysub "ingressTestDeployment"    2)
     u_gw=$(      echo "$util" | _ysub "apiGatewayTestDeployment" 2)
     u_cm=$(      echo "$util" | _ysub "certmanager"              2)
@@ -172,16 +172,25 @@ config_show_master() {
     u_security=$(echo "$util" | _ysub "security"                 2)
     u_mon=$(     echo "$util" | _ysub "monitoring"               2)
     u_svcmesh=$( echo "$util" | _ysub "serviceMesh"              2)
+    u_metrics=$( echo "$util" | _ysub "metricsServer"            2)
+    u_scaling=$( echo "$util" | _ysub "scaling"                  2)
+    u_idp=$(     echo "$util" | _ysub "idp"                      2)
+    u_objstore=$(echo "$util" | _ysub "objectStorage"            2)
+    u_operator=$(echo "$util" | _ysub "operator"                 2)
 
     local ing_en2 ing_host gw_en gw_host cm_en
-    local dash_en2 dash_type 
-    local stor_en stor_type stor_test stor_test_en
-    local git_en git_type
-    local ext_en ext_reloader ext_eso ext_reflector
+    local dash_en2 dash_type
+    local stor_en stor_type stor_test stor_test_en stor_csi csi_en csi_nfs csi_cosi
+    local git_en git_type git_kargo
+    local ext_en ext_reloader ext_eso ext_reflector ext_sealed
     local sec_en sec_type
-    local security_en policy_en policy_type identity_en identity_type k8sauth_en k8sauth_type 
-    local mon_en mon_type 
-    local svcmesh_en svcmesh_type
+    local security_en policy_en policy_type
+    local mon_en mon_sc mon_parts mon_part
+    local svcmesh_en
+    local ms_en ms_tls
+    local scaling_en keda_en idp_en crossplane_en
+    local os_en os_type os_host
+    local op_en pg_en pg_demo osr_en osr_demo
     ing_en2=$(    echo "$u_ing"      | _yval "enable")
     ing_host=$(   echo "$u_ing"      | _yval "host")
     gw_en=$(      echo "$u_gw"       | _yval "enable")
@@ -193,25 +202,52 @@ config_show_master() {
     stor_type=$(  echo "$u_stor"     | _yval "type")
     stor_test=$(  echo "$u_stor"     | _ysub "test" 4)
     stor_test_en=$(echo "$stor_test" | _yval "enable")
+    stor_csi=$(   echo "$u_stor"     | _ysub "csi" 4)
+    csi_en=$(     echo "$stor_csi"   | _yval "enable")
+    csi_nfs=$(    echo "$stor_csi"   | _yval "nfs")
+    csi_cosi=$(   echo "$stor_csi"   | _yval "cosi")
     sec_en=$(     echo "$u_sec"      | _yval "enable")
     sec_type=$(   echo "$u_sec"      | _yval "type")
     git_en=$(     echo "$u_git"      | _yval "enable")
     git_type=$(   echo "$u_git"      | _yval "type")
+    git_kargo=$(  echo "$u_git"      | _ysub "kargo" 4 | _yval "enable")
     ext_en=$(     echo "$u_ext"      | _yval "enable")
     ext_reloader=$(echo "$u_ext" | _ysub "reloader" 4 | _yval "enable")
     ext_eso=$(echo "$u_ext" | _ysub "externalsecrets" 4 | _yval "enable")
     ext_reflector=$(echo "$u_ext"| _ysub "reflector" 4 | _yval "enable")
+    ext_sealed=$(echo "$u_ext"   | _ysub "sealedsecrets" 4 | _yval "enable")
     security_en=$(echo "$u_security" | _yval "enable")
     policy_en=$(echo "$u_security" | _ysub "policy" 4 | _yval "enable")
     policy_type=$(echo "$u_security" | _ysub "policy" 4 | _yval "type")
-    identity_en=$(echo "$u_security" | _ysub "identity" 4 | _yval "enable")
-    identity_type=$(echo "$u_security" | _ysub "identity" 4 | _yval "type")
-    k8sauth_en=$(echo "$u_security" | _ysub "kubernetesAuth" 4 | _yval "enable")
-    k8sauth_type=$(echo "$u_security" | _ysub "kubernetesAuth" 4 | _yval "type")
     mon_en=$(     echo "$u_mon"      | _yval "enable")
-    mon_type=$(   echo "$u_mon"      | _yval "type")
+    # Enabled parts of the LGTM stack, and the one StorageClass shared by every PVC (empty = cluster default)
+    mon_parts=""
+    for mon_part in prometheus grafana apm logging tracing profiling alertmanager; do
+        if [[ "$(echo "$u_mon" | _ysub "$mon_part" 4 | _yval "enable")" == "true" ]]; then
+            mon_parts+="${mon_parts:+, }$mon_part"
+        fi
+    done
+    mon_sc=$(     echo "$u_mon"      | _yval "storageClassName")
     svcmesh_en=$( echo "$u_svcmesh"  | _yval "enable")
-    svcmesh_type=$(echo "$u_svcmesh" | _yval "type")
+    ms_en=$(      echo "$u_metrics"  | _yval "enable")
+    ms_tls=$(     echo "$u_metrics"  | _yval "kubeletInsecureTLS")
+    scaling_en=$( echo "$u_scaling"  | _yval "enable")
+    keda_en=$(    echo "$u_scaling"  | _ysub "keda" 4 | _yval "enable")
+    idp_en=$(     echo "$u_idp"      | _yval "enable")
+    crossplane_en=$(echo "$u_idp"    | _ysub "crossplane" 4 | _yval "enable")
+    os_en=$(      echo "$u_objstore" | _yval "enable")
+    os_type=$(    echo "$u_objstore" | _yval "type")
+    # The S3 host sits under the selected store: garage.s3API.host or seaweedfs.s3.host
+    case "$os_type" in
+        garage)    os_host=$(echo "$u_objstore" | _ysub "garage"    4 | _ysub "s3API" 6 | _yval "host") ;;
+        seaweedfs) os_host=$(echo "$u_objstore" | _ysub "seaweedfs" 4 | _ysub "s3"    6 | _yval "host") ;;
+        *)         os_host="" ;;
+    esac
+    op_en=$(      echo "$u_operator" | _yval "enable")
+    pg_en=$(      echo "$u_operator" | _ysub "postgresql" 4 | _yval "enable")
+    pg_demo=$(    echo "$u_operator" | _ysub "postgresql" 4 | _ysub "demo" 6 | _yval "enable")
+    osr_en=$(     echo "$u_operator" | _ysub "opensearch" 4 | _yval "enable")
+    osr_demo=$(   echo "$u_operator" | _ysub "opensearch" 4 | _ysub "demo" 6 | _yval "enable")
 
     _sec "UTILITIES — TEST DEPLOYMENTS"
     _row "Ingress Test"       "$(_badge "$ing_en2"  "$(echo "$u_ing" | _yval "ingressClass") → $ing_host")"
@@ -223,19 +259,31 @@ config_show_master() {
     _row "Cert-Manager"       "$(_badge "$cm_en")"
     _row "Dashboard"          "$(_badge "$dash_en2" "$dash_type")"
     _row "Storage"            "$(_badge "$stor_en"  "$stor_type")"
+    _row "  CSI drivers"      "$(_badge "$csi_en"   "${csi_en:+nfs: $csi_nfs, cosi: $csi_cosi}")"
+    _row "Object Storage"     "$(_badge "$os_en"    "$os_type → $os_host")"
     _row "Secret Management"  "$(_badge "$sec_en"   "$sec_type")"
-    _row "Extensions"         "$(_badge "$ext_en" "externalsecrets: $ext_eso, reloader: $ext_reloader, reflector: $ext_reflector")"
+    _row "Extensions"         "$(_badge "$ext_en" "externalsecrets: $ext_eso, sealedsecrets: $ext_sealed, reloader: $ext_reloader, reflector: $ext_reflector")"
 
     _sec "UTILITIES — GITOPS & SECURITY"
     _row "GitOps"             "$(_badge "$git_en"   "$git_type")"
+    _row "  Kargo"            "$(_badge "$git_kargo")"
     _row "Security"           "$(_badge "$security_en")"
     _row "  Security (Policy)"  "$(_badge "$policy_en" "$policy_type")"
-    _row "  Security (Identity)" "$(_badge "$identity_en" "$identity_type")"
-    _row "  Security (K8s Auth)" "$(_badge "$k8sauth_en" "$k8sauth_type")"
 
     _sec "UTILITIES — OBSERVABILITY & NETWORKING"
-    _row "Monitoring (LGTM)"  "$(_badge "$mon_en"     "$mon_type")"
-    _row "Service Mesh"       "$(_badge "$svcmesh_en" "$svcmesh_type")"
+    _row "Monitoring (LGTM)"  "$(_badge "$mon_en"     "${mon_parts:-none}")"
+    _row "  StorageClass"     "${mon_sc:-cluster default}"
+    _row "Service Mesh"       "$(_badge "$svcmesh_en" "istio (sidecar + ambient)")"
+
+    _sec "UTILITIES — SCALING & PLATFORM"
+    _row "Metrics Server"     "$(_badge "$ms_en"      "${ms_tls:+kubelet insecure TLS: $ms_tls}")"
+    _row "Scaling"            "$(_badge "$scaling_en")"
+    _row "  KEDA"             "$(_badge "$keda_en")"
+    _row "IDP"                "$(_badge "$idp_en")"
+    _row "  Crossplane"       "$(_badge "$crossplane_en")"
+    _row "Operators"          "$(_badge "$op_en")"
+    _row "  PostgreSQL (CNPG)" "$(_badge "$pg_en"      "${pg_demo:+demo: $pg_demo}")"
+    _row "  OpenSearch"       "$(_badge "$osr_en"     "${osr_demo:+demo: $osr_demo}")"
 
     echo ""
     printf "  ${YELLOW}Tip:${NC} use --raw to see the full file, or 'config edit' to modify.\n\n"

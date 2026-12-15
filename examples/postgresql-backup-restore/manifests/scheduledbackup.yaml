@@ -1,0 +1,16 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: shop-db-daily
+  namespace: postgresql-demo
+spec:
+  # Six fields, the first one is seconds: every day at 02:00:00
+  schedule: "0 0 2 * * *"
+  # Also take one right now, when the resource is created
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: shop-db
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

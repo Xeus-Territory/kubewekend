@@ -1,0 +1,11 @@
+# Breaks one rule: no "team" label.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-label
+spec:
+  containers:
+    - name: web
+      image: nginx:1.29-alpine
+      resources:
+        limits: {cpu: 100m, memory: 64Mi}

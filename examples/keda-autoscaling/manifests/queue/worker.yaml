@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: autoscaling-demo
+spec:
+  replicas: 0             # KEDA decides: 0 when the queue is empty
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      # A worker that gets SIGTERM finishes its current job (10 s) before it exits
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: worker
+          image: ghcr.io/cloudnative-pg/postgresql:16
+          env:
+            - name: PGHOST
+              value: jobs-db-rw
+            - name: PGDATABASE
+              valueFrom: {secretKeyRef: {name: jobs-db-app, key: dbname}}
+            - name: PGUSER
+              valueFrom: {secretKeyRef: {name: jobs-db-app, key: username}}
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: jobs-db-app, key: password}}
+          command:
+            - /bin/bash
+            - -c
+            - |
+              stop=0
+              trap 'stop=1' TERM
+              while [ "$stop" = 0 ]; do
+                # Claim one job. SKIP LOCKED means two workers never get the same one
+                id=$(psql -Atq -c "WITH next AS (SELECT id FROM jobs WHERE status = 'queued' ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE jobs SET status = 'running' FROM next WHERE jobs.id = next.id RETURNING jobs.id")
+                if [ -n "$id" ]; then
+                  echo "$(hostname) works on job $id"
+                  sleep 10
+                  psql -q -c "UPDATE jobs SET status = 'done', finished_at = now() WHERE id = $id"
+                else
+                  sleep 2
+                fi
+              done
+              echo "$(hostname) stops"
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

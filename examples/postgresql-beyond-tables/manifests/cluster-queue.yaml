@@ -1,0 +1,27 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: queue
+  namespace: postgresql-demo
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16
+  storage:
+    size: 1Gi
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "100m"
+      memory: "256Mi"
+  bootstrap:
+    initdb:
+      database: queue
+      owner: app
+      postInitApplicationSQLRefs:
+        configMapRefs:
+          - name: pgmq-sql
+            key: pgmq.sql
+          - name: pgmq-sql
+            key: grants.sql

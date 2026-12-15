@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load
+  namespace: autoscaling-demo
+spec:
+  replicas: 0             # you scale it up and down by hand
+  selector:
+    matchLabels:
+      app: load
+  template:
+    metadata:
+      labels:
+        app: load
+    spec:
+      containers:
+        - name: load
+          image: busybox:1.37
+          command: ["/bin/sh", "-c", "while true; do wget -q -O- http://web.autoscaling-demo.svc >/dev/null; done"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 32Mi

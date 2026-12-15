@@ -14,7 +14,7 @@ pyroscope:
     accessModes:
       - ReadWriteOnce
     size: {{ utilities.monitoring.profiling.config.persistence.size | default("1Gi") }}
-    storageClassName: {{ utilities.monitoring.profiling.config.persistence.storageClassName | default("longhorn") }}
+    storageClassName: {{ utilities.monitoring.storageClassName | default("") }}
 
 alloy:
   enabled: false

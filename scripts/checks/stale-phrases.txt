@@ -10,3 +10,5 @@ Traefik ?/ ?Ingress-Nginx|Traefik/Ingress-Nginx	Kubewekend supports Traefik only
 setup\.sh status\b	The status command was removed: use `setup.sh doctor` (is this ready?) or `setup.sh plan` (what would be built?)
 (?<!ha_)master_join	The VM role is called master-join (ha_master_join is the inventory group and keeps its name)	scripts/lib/vagrant_config.sh
 raise .?config\.memory	VM sizes live in the VM_SIZES block of the Vagrantfile: point readers to `setup.sh vagrant config set`
+monitoring\.config\.	monitoring.config.* moved up: use monitoring.grafana, monitoring.prometheus and monitoring.prometheus.scraping
+utilities\.(monitoring|serviceMesh)\.type\b	The monitoring and serviceMesh `type` keys were removed: one implementation is supported, so there is nothing to choose

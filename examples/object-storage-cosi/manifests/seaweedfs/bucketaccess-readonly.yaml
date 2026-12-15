@@ -1,0 +1,11 @@
+# A second access to the SAME bucket, for a component that must only read (a viewer, a backup checker).
+apiVersion: objectstorage.k8s.io/v1alpha1
+kind: BucketAccess
+metadata:
+  name: photos-viewer
+  namespace: cosi-demo
+spec:
+  bucketClaimName: photos
+  bucketAccessClassName: seaweedfs-readonly
+  credentialsSecretName: photos-viewer-bucket
+  protocol: s3

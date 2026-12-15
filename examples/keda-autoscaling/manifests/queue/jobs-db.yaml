@@ -1,0 +1,26 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: jobs-db
+  namespace: autoscaling-demo
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16
+  storage:
+    size: 1Gi
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "100m"
+      memory: "256Mi"
+  bootstrap:
+    initdb:
+      database: jobs
+      owner: app
+      # Runs once, as a superuser, in the "jobs" database
+      postInitApplicationSQL:
+        - CREATE TABLE jobs (id bigserial PRIMARY KEY, payload text NOT NULL, status text NOT NULL DEFAULT 'queued', finished_at timestamptz)
+        - ALTER TABLE jobs OWNER TO app
+        - CREATE INDEX jobs_open_idx ON jobs (id) WHERE status = 'queued'

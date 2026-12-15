@@ -41,9 +41,15 @@ Add platform tools to any Kubewekend cluster with one command. Each utility is a
 | `secret_management` | Vault or OpenBao | `type`: `vault`, `openbao`; `config.mode`: `dev`, `standalone`; `config.injector` | [Secret management]({% link docs/utilities/secret-management.md %}) |
 | `k8s_extensions` | Reflector, Reloader, External Secrets Operator | one `enable` per extension | |
 | `gitops` | Argo CD (+ Image Updater, extensions) or Flux (+ Weave GitOps UI); Kargo | `type`: `argocd`, `flux`; `kargo.enable` | [GitOps]({% link docs/utilities/gitops.md %}) |
-| `security` | Kyverno or OPA Gatekeeper; Dex identity provider | `policy.type`: `kyverno`, `opa-gatekeeper`; `identity.enable` | |
-| `monitoring` | kube-prometheus-stack, Alloy, Loki, Tempo, Pyroscope (LGTM) | `apm` / `logging` / `tracing` / `profiling` `.enable` | [LGTM example]({% link examples/lgtm-testing/README.md %}) |
-| `service_mesh` | Istio (`base` + `istiod`, sidecar mode) | `type: istio` | [Istio case studies]({% link examples/istio-case-studies/README.md %}) |
+| `security` | Kyverno or OPA Gatekeeper policy engine | `policy.type`: `kyverno`, `opa-gatekeeper` | [Admission policies]({% link examples/admission-policies/README.md %}) |
+| `monitoring` | kube-prometheus-stack (Prometheus, Grafana, Alertmanager), Alloy, Loki, Tempo, Pyroscope (LGTM) | `storageClassName` (one StorageClass for every PVC of the stack, empty = cluster default), `prometheus` (`scraping`, storage), `grafana` (`ingress`, `persistence`, `operator`), `apm` / `logging` / `tracing` / `profiling` `.enable` | [LGTM example]({% link examples/lgtm-testing/README.md %}) |
+| `service_mesh` | Istio: `base`, `istiod`, `cni` and `ztunnel`, so the sidecar and ambient data planes work together | none: only `enable` | [Istio case studies]({% link examples/istio-case-studies/README.md %}) |
+| `csi` | Extra storage drivers: the NFS CSI driver and COSI (object storage interface) | `storage.csi.enable`, `csi.nfs`, `csi.cosi` | [Buckets with COSI]({% link examples/object-storage-cosi/README.md %}) |
+| `metrics_server` | metrics-server for `kubectl top` and the HPA (Kind only: K3s and RKE2 already bundle it) | `enable`, `kubeletInsecureTLS` | [Autoscaling with HPA and KEDA]({% link examples/keda-autoscaling/README.md %}) |
+| `scaling` | KEDA (event-driven autoscaling) | `keda.enable` | [Autoscaling with HPA and KEDA]({% link examples/keda-autoscaling/README.md %}) |
+| `idp` | Crossplane, the control plane for an internal developer platform | `crossplane.enable` | |
+| `object_storage` | An S3-compatible object store: Garage or SeaweedFS | `type`: `garage`, `seaweedfs`; `storageClassName`, `ingressClass`; hosts per type | [Object storage]({% link docs/utilities/object-storage.md %}) |
+| `operator` | CloudNativePG (PostgreSQL) and the OpenSearch operator, each with an optional small demo cluster | `postgresql.enable`, `opensearch.enable`, `postgresql.demo`, `opensearch.demo` | [Operators]({% link docs/utilities/operator.md %}), [demo clusters](#operator-demo-clusters) |
 
 Pinned chart versions are listed in [Versions]({% link docs/reference/versions.md %}).
 
@@ -57,15 +63,29 @@ Kubewekend ships small workloads that prove a feature works end to end. Run them
 | Gateway API routing | `utils apigateway_test` | `kubectl get gateway,httproute -A`, then open `utilities.apiGatewayTestDeployment.host` |
 | Storage provisioning | `utils storage` with `storage.test.enable: true` | `kubectl get pvc test-storage-pvc` is `Bound`, Pod `volume-test` is `Running` |
 
+## Operator demo clusters
+
+With an operator enabled, `demo.enable: true` also applies a small demo cluster. Each one is rendered from a template in
+`ansible/templates/`, copied to the host home directory and applied with `kubectl apply -f`, into its own namespace.
+The command only applies the manifest and does not wait, so the cluster needs a few minutes to become ready.
+
+| Operator | Template | Defaults in `master.yaml` | Check |
+|----------|----------|---------------------------|-------|
+| `postgresql` (CloudNativePG) | `cnpg-demo.yaml.j2` | namespace `postgresql-demo`, 1 instance, 1Gi storage, 256Mi memory, no synchronous replication | `kubectl get cluster.postgresql.cnpg.io -n postgresql-demo` |
+| `opensearch` (OpenSearch operator) | `opensearch-demo.yaml.j2` | namespace `opensearch-demo`, 1 node with 1Gi memory, 1 Dashboards replica | `kubectl get opensearchcluster.opensearch.org -n opensearch-demo` |
+
+Tune the cluster under `operator.postgresql.demo` and `operator.opensearch.demo`. Synchronous replication on PostgreSQL
+needs more instances than `synchronous.number`. For OpenSearch, the operator generates a random password for the
+`admin` user and keeps it in the Secret `<name>-admin-password` of the demo namespace. Dashboards uses the same login:
+
+```bash
+kubectl get secret opensearch-demo-admin-password -n opensearch-demo -o jsonpath='{.data.password}' | base64 -d
+```
+
 ## In development
 
-Documented in `master.yaml` but not read by the playbook yet (shown as "in dev" by `utils --list`):
+Nothing at the moment: every option of a supported tag in `master.yaml` is read by the playbook. When an option is
+documented there before the playbook reads it, `utils --list` shows it as "in dev".
 
-| Area | Options |
-|------|---------|
-| Storage | `csi.nfs` (nfs-subdir-external-provisioner or csi-driver-nfs) |
-| Extensions | `sealedsecrets`, `schemahero` |
-| Security | `policy.type: default` (ValidatingAdmissionPolicy / MutatingAdmissionPolicy); `kubernetesAuth` (Pinniped impersonation proxy); `intelligence` (Falco, Tetragon) |
-| Monitoring | `alertmanager.config` (notification, oncall); `logging.config.collector`, `logging.config.pattern_ingester` |
-| Service mesh | `dataplane.mode: ambient` |
-| Whole blocks without a tag | `dns`, `glb`, `objectStorage`, `idp`, `scaling`, `devex`, `backupRestore`, `chaosEngineering`, `scheduler`, `workflow`, `rollout`, `gpu`, `operator` |
+Features that Kubewekend does not support (DNS, global load balancing, backup, chaos engineering, schedulers, workflows,
+rollouts, GPU, Dex and other identity providers, Pinniped and Falco) are kept as comments in `master.yaml` for reference.

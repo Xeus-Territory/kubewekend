@@ -1,0 +1,23 @@
+# The newer Kyverno API: a ValidatingPolicy is written in CEL, the same language as a VAP.
+# It is the same rule as disallow-latest-tag again. Use it INSTEAD of the ClusterPolicy of that name.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-latest-tag-cel
+spec:
+  validationActions: ["Deny"]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: kyverno-demo
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  variables:
+    - name: allContainers
+      expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
+  validations:
+    - expression: "variables.allContainers.all(c, c.image.contains('@') || (c.image.matches('^.+:[^:/]+$') && !c.image.endsWith(':latest')))"
+      message: "Every image needs a pinned tag, and latest is not a pinned tag."

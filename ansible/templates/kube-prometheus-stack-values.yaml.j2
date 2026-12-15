@@ -808,7 +808,7 @@ alertmanager:
     storage:
       volumeClaimTemplate:
         spec:
-          storageClassName: {{  utilities.monitoring.alertmanager.config.persistence.storageClassName | default("longhorn") }}
+          storageClassName: {{  utilities.monitoring.storageClassName | default("") }}
           accessModes: ["ReadWriteOnce"]
           resources:
             requests:
@@ -1030,7 +1030,7 @@ alertmanager:
 ## Using default values from https://github.com/grafana/helm-charts/blob/main/charts/grafana/values.yaml
 ##
 grafana:
-  enabled: {{ utilities.monitoring.config.grafana.enable | default(true) | bool | ternary('true','false') }}
+  enabled: {{ utilities.monitoring.grafana.enable | default(true) | bool | ternary('true','false') }}
   namespaceOverride: ""
 
   ## ForceDeployDatasources Create datasource configmap even if grafana deployment has been disabled
@@ -1072,7 +1072,7 @@ grafana:
   operator:
     ## Enable references to ConfigMaps containing dashboards in GrafanaDashboard CRs
     ## Set to true to allow dashboards to be loaded from ConfigMap references
-    dashboardsConfigMapRefEnabled: {{  utilities.monitoring.config.grafana.operator | default(false) }}
+    dashboardsConfigMapRefEnabled: {{  utilities.monitoring.grafana.operator | default(false) }}
 
     ## Annotations for GrafanaDashboard Cr
     ##
@@ -1137,12 +1137,12 @@ grafana:
   ingress:
     ## If true, Grafana Ingress will be created
     ##
-    enabled: {{ utilities.monitoring.config.grafana.ingress.enable | default(true) }}
+    enabled: {{ utilities.monitoring.grafana.ingress.enable | default(true) }}
 
     ## IngressClassName for Grafana Ingress.
     ## Should be provided if Ingress is enable.
     ##
-    ingressClassName: {{ utilities.monitoring.config.grafana.ingress.ingressClass | default("traefik") }}
+    ingressClassName: {{ utilities.monitoring.grafana.ingress.ingressClass | default("traefik") }}
 
     ## Annotations for Grafana Ingress
     ##
@@ -1160,7 +1160,7 @@ grafana:
     # hosts:
     #   - grafana.domain.com
     hosts:
-      - {{ utilities.monitoring.config.grafana.ingress.host | default("grafana.local") }}
+      - {{ utilities.monitoring.grafana.ingress.host | default("grafana.local") }}
 
     ## Path for grafana ingress
     path: /
@@ -1176,12 +1176,12 @@ grafana:
   # # To make Grafana persistent (Using Statefulset)
   # #
   persistence:
-    enabled: {{ utilities.monitoring.config.grafana.persistence.enable | default(true) }}
+    enabled: {{ utilities.monitoring.grafana.persistence.enable | default(true) }}
     type: pvc
-    storageClassName: {{  utilities.monitoring.config.grafana.persistence.storageClassName | default("longhorn") }}
+    storageClassName: {{  utilities.monitoring.storageClassName | default("") }}
     accessModes:
       - ReadWriteOnce
-    size: {{  utilities.monitoring.config.grafana.persistence.size | default("1Gi") }}
+    size: {{  utilities.monitoring.grafana.persistence.size | default("1Gi") }}
     finalizers:
       - kubernetes.io/pvc-protection
 
@@ -1385,12 +1385,12 @@ grafana:
 ## Flag to disable all the kubernetes component scrapers
 ##
 kubernetesServiceMonitors:
-  enabled: {{ utilities.monitoring.config.scraping.enable | default(true) }}
+  enabled: {{ utilities.monitoring.prometheus.scraping.enable | default(true) }}
 
 ## Component scraping the kube api server
 ##
 kubeApiServer:
-  enabled: {{ utilities.monitoring.config.scraping.kubeApiServer | default(false) }}
+  enabled: {{ utilities.monitoring.prometheus.scraping.kubeApiServer | default(false) }}
   tlsConfig:
     serverName: kubernetes
     insecureSkipVerify: false
@@ -1469,7 +1469,7 @@ kubeApiServer:
 ## Component scraping the kubelet and kubelet-hosted cAdvisor
 ##
 kubelet:
-  enabled: {{ utilities.monitoring.config.scraping.kubelet | default(false) }}
+  enabled: {{ utilities.monitoring.prometheus.scraping.kubelet | default(false) }}
   namespace: kube-system
 
   # Overrides the job selector in Grafana dashboards and Prometheus rules
@@ -1714,7 +1714,7 @@ kubelet:
 ## Component scraping the kube controller manager
 ##
 kubeControllerManager:
-  enabled: {{ utilities.monitoring.config.scraping.kubeControllerManager | default(false) }}
+  enabled: {{ utilities.monitoring.prometheus.scraping.kubeControllerManager | default(false) }}
 
   # Overrides the job selector in Grafana dashboards and Prometheus rules
   # For k3s clusters, change to k3s-server
@@ -1825,7 +1825,7 @@ kubeControllerManager:
 ## Component scraping coreDns. Use either this or kubeDns
 ##
 coreDns:
-  enabled: {{ utilities.monitoring.config.scraping.coreDns | default(false) }}
+  enabled: {{ utilities.monitoring.prometheus.scraping.coreDns | default(false) }}
   service:
     enabled: true
     port: 9153
@@ -1912,7 +1912,7 @@ coreDns:
 ## Component scraping kubeDns. Use either this or coreDns
 ##
 kubeDns:
-  enabled: {{ utilities.monitoring.config.scraping.kubeDns | default(false) }}
+  enabled: {{ utilities.monitoring.prometheus.scraping.kubeDns | default(false) }}
   service:
     dnsmasq:
       port: 10054
@@ -2015,7 +2015,7 @@ kubeDns:
 ## Component scraping etcd
 ##
 kubeEtcd:
-  enabled: {{ utilities.monitoring.config.scraping.kubeEtcd | default(false) }}
+  enabled: {{ utilities.monitoring.prometheus.scraping.kubeEtcd | default(false) }}
 
   ## If your etcd is not deployed as a pod, specify IPs it can be found on
   ##
@@ -2129,7 +2129,7 @@ kubeEtcd:
 ## Component scraping kube scheduler
 ##
 kubeScheduler:
-  enabled: {{ utilities.monitoring.config.scraping.kubeScheduler | default(false) }}
+  enabled: {{ utilities.monitoring.prometheus.scraping.kubeScheduler | default(false) }}
 
   # Overrides the job selector in Grafana dashboards and Prometheus rules
   # For k3s clusters, change to k3s-server
@@ -2239,7 +2239,7 @@ kubeScheduler:
 ## Component scraping kube proxy
 ##
 kubeProxy:
-  enabled: {{ utilities.monitoring.config.scraping.kubeProxy | default(false) }}
+  enabled: {{ utilities.monitoring.prometheus.scraping.kubeProxy | default(false) }}
 
   # Overrides the job selector in Grafana dashboards and Prometheus rules
   # For k3s clusters, change to k3s-server
@@ -3255,7 +3255,7 @@ prometheusOperator:
 ## Deploy a Prometheus instance
 ##
 prometheus:
-  enabled: {{ utilities.monitoring.config.prometheus.enable | default(true) | bool | ternary('true','false') }}
+  enabled: {{ utilities.monitoring.prometheus.enable | default(true) | bool | ternary('true','false') }}
 
   ## Toggle prometheus into agent mode
   ## Note many of features described below (e.g. rules, query, alerting, remote read, thanos) will not work in agent mode.
@@ -4252,11 +4252,11 @@ prometheus:
     ##
      volumeClaimTemplate:
        spec:
-         storageClassName: {{ utilities.monitoring.config.prometheus.storageClassName | default("longhorn") }}
+         storageClassName: {{ utilities.monitoring.storageClassName | default("") }}
          accessModes: ["ReadWriteOnce"]
          resources:
            requests:
-             storage: {{ utilities.monitoring.config.prometheus.size | default("1Gi") }}
+             storage: {{ utilities.monitoring.prometheus.size | default("1Gi") }}
 
     ## Using tmpfs volume
     ##
