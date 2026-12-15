@@ -1,0 +1,39 @@
+# The same rule as vap/disallow-latest-tag.yaml, written for Kyverno.
+# One object holds the rule, the scope and the action. No binding.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-latest-tag
+spec:
+  background: true
+  rules:
+    - name: require-image-tag
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["kyverno-demo"]
+      validate:
+        failureAction: Enforce
+        message: "Every image needs an explicit tag."
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "*:*"
+            containers:
+              - image: "*:*"
+    - name: validate-image-tag
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["kyverno-demo"]
+      validate:
+        failureAction: Enforce
+        message: "The latest tag is not allowed. Pin a version."
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "!*:latest"
+            containers:
+              - image: "!*:latest"

@@ -10,3 +10,4 @@ rke2_token.txt
 hosts
 kubewekend-ca.crt
 .claude
+garage-admin-token.txt

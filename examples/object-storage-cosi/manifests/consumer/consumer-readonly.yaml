@@ -1,0 +1,32 @@
+# Uses the read-only key: it can list and read, and a write is refused by the store.
+# Needs the ConfigMap of consumer.yaml.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: consumer-readonly
+  namespace: cosi-demo
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: consumer
+          image: python:3.13-alpine
+          command: ["/bin/sh", "-c", "pip install --quiet --disable-pip-version-check boto3 && python /code/reader.py"]
+          volumeMounts:
+            - name: bucket
+              mountPath: /data/cosi
+              readOnly: true
+            - name: code
+              mountPath: /code
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+      volumes:
+        - name: bucket
+          secret:
+            secretName: photos-viewer-bucket
+        - name: code
+          configMap:
+            name: consumer-code

@@ -1,0 +1,11 @@
+# Breaks one rule: no CPU and memory limits.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-limits
+  labels:
+    team: web
+spec:
+  containers:
+    - name: web
+      image: nginx:1.29-alpine

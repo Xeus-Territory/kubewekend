@@ -17,6 +17,11 @@ Every check prints `file:line: message` for each problem, so a failure points at
                   --dry-run when ansible is installed
   vagrant         the VM_SIZES block of the Vagrantfile that `vagrant config set` edits (CPUs, memory, box per role),
                   and `ruby -c` when installed
+  master-keys     every `utilities.*` key the utilities playbook and the templates read exists in master.yaml, and
+                  none is read as a single value when master.yaml defines a block there. `| default(...)` hides a wrong
+                  path, so a moved key is silently ignored instead of failing
+  config-show     `config show` (scripts/lib/config_show.sh) reads a utilities block for every UTILITY_REGISTRY tag,
+                  and none that no tag names, so a new tag or a removed block cannot leave the summary stale
   completion      the generated completion script is valid bash and lists every command of main(), every utility
                   tag of UTILITY_REGISTRY and every flag of parse_ansible_opts
 
@@ -32,7 +37,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-CHECKS = ["syntax", "shellcheck", "libs", "registry", "yaml-layout", "stale-phrases", "cli", "completion", "vagrant"]
+CHECKS = ["syntax", "shellcheck", "libs", "registry", "yaml-layout", "stale-phrases", "cli", "completion", "vagrant", "master-keys", "config-show"]
 IGNORED_TAGS = {"always", "never", "all", "tagged", "untagged"}  # reserved Ansible tags, not utilities
 TEXT_SUFFIXES = {".md", ".yaml", ".yml", ".sh", ".j2", ".py", ".txt", ".cfg", ".env"}
 SKIP_DIRS = ("_site/", "vendor/", ".claude/", ".git/", "archives/", "examples/argocd-apps/archives/")
@@ -214,7 +219,7 @@ def check_registry(root):
         if tag not in used:
             problems.append(f"{rel(root, path)}:{no}: UTILITY_REGISTRY tag '{tag}' is not used by ansible/k8s-utilities-playbook.yaml")
         key = fields[1] if len(fields) > 1 else ""
-        if key not in utilities:
+        if key.split(".")[0] not in utilities:   # a key such as storage.csi lives inside the storage block
             problems.append(f"{rel(root, path)}:{no}: UTILITY_REGISTRY tag '{tag}' names utilities.{key}, which is not in master.yaml")
 
     # SETUP_REGISTRY_* keys must exist in their cluster block of master.yaml
@@ -311,6 +316,56 @@ def check_cli(root):
     return problems
 
 
+def master_paths(text):
+    """Every key path of a YAML file, from its indentation (enough for master.yaml: block mappings and lists)."""
+    paths, stack = set(), []
+    for line in text.splitlines():
+        s = line.split("#", 1)[0].rstrip()
+        if not s.strip() or s.lstrip().startswith("-"):
+            continue
+        m = re.match(r"^(\s*)([A-Za-z_][A-Za-z0-9_-]*):(\s|$)", s)
+        if not m:
+            continue
+        indent = len(m.group(1))
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        stack.append((indent, m.group(2)))
+        paths.add(".".join(k for _, k in stack))
+    return paths
+
+
+def check_master_keys(root):
+    """The playbook and the templates must read the keys master.yaml really has (Ansible's `default()` would hide a miss)."""
+    master = root / "ansible/inventories/host_vars/master.yaml"
+    if not master.exists():
+        return []
+    paths = master_paths(master.read_text())
+    blocks = {p for p in paths if any(q.startswith(p + ".") for q in paths)}
+    readers = [root / "ansible/k8s-utilities-playbook.yaml"] + sorted((root / "ansible/templates").glob("*.j2"))
+    pat = re.compile(r"\butilities\.([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)(\s*\.\w+\()?")
+    problems = []
+    for f in readers:
+        if not f.exists():
+            continue
+        for no, line in enumerate(f.read_text().splitlines(), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            for m in pat.finditer(line):
+                key = "utilities." + m.group(1)
+                if m.group(2):          # utilities.x.y.get(...) and similar: the last name is a method
+                    continue
+                if key not in paths:
+                    best = key
+                    while best and best not in paths:
+                        best = best.rpartition(".")[0]
+                    hint = f" (master.yaml has {best})" if best and best != "utilities" else ""
+                    problems.append(f"{rel(root, f)}:{no}: reads {key}, which master.yaml does not define{hint}")
+                elif key in blocks and re.match(r"\s*(\||\}\}|==|!=|\)|$)", line[m.end():]):
+                    problems.append(f"{rel(root, f)}:{no}: reads {key} as a single value, but master.yaml defines a block there "
+                                    f"(did you mean {key}.enable?)")
+    return problems
+
+
 def check_completion(root):
     """The generated completion must know every command, utility tag and ansible flag the CLI has."""
     r = run(["./scripts/setup.sh", "completion", "bash"], root, 90)
@@ -400,9 +455,47 @@ def check_vagrant(root):
     return problems
 
 
+def check_config_show(root):
+    """UTILITY_REGISTRY vs the utilities blocks `config show` reads: a tag with no row, or a row for a key no tag names."""
+    src = root / "scripts/lib/config_show.sh"
+    util = registry_entries(root, "UTILITY_REGISTRY")
+    if not src.exists():
+        return ["scripts/lib/config_show.sh: not found: the check cannot compare anything"]
+    if not util:
+        return ["scripts/lib: UTILITY_REGISTRY not found in setup.sh or lib/*.sh: the check cannot compare anything"]
+    text = src.read_text()
+
+    # blocks read straight under utilities:  u_x=$( echo "$util" | _ysub "storage" 2)
+    shown = {}
+    for no, line in enumerate(text.splitlines(), 1):
+        m = re.search(r'echo "\$util"\s*\|\s*_ysub "([A-Za-z0-9]+)"\s+2\b', line)
+        if m:
+            shown.setdefault(m.group(1), no)
+
+    problems, named = [], set()
+    for fields, path, no in util:
+        tag, key = fields[0], (fields[1] if len(fields) > 1 else "")
+        top = key.split(".")[0]
+        named.add(top)
+        if top not in shown:
+            problems.append(f'{rel(root, path)}:{no}: UTILITY_REGISTRY tag \'{tag}\' (utilities.{key}) has no row in `config show`: '
+                            f'read it in scripts/lib/config_show.sh with `echo "$util" | _ysub "{top}" 2`')
+        if "." in key:  # a key such as storage.csi is a sub-block of the block above and needs its own read
+            sub = key.split(".")[-1]
+            if not re.search(rf'_ysub "{sub}"\s+\d+', text):
+                problems.append(f'{rel(root, path)}:{no}: UTILITY_REGISTRY tag \'{tag}\' (utilities.{key}) has no row in `config show`: '
+                                f'read the sub-block in scripts/lib/config_show.sh with `_ysub "{sub}" <indent>`')
+    for key, no in shown.items():
+        if key not in named:
+            problems.append(f"scripts/lib/config_show.sh:{no}: `config show` reads utilities.{key}, which no UTILITY_REGISTRY tag names "
+                            f"(a removed block, or a tag missing from the registry)")
+    return problems
+
+
 FUNCS = {"syntax": check_syntax, "shellcheck": check_shellcheck, "libs": check_libs, "registry": check_registry,
          "yaml-layout": check_yaml_layout, "stale-phrases": check_stale_phrases, "cli": check_cli,
-         "completion": check_completion, "vagrant": check_vagrant}
+         "completion": check_completion, "vagrant": check_vagrant, "master-keys": check_master_keys,
+         "config-show": check_config_show}
 
 
 def main():

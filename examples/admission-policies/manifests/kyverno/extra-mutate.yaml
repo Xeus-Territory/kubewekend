@@ -1,0 +1,22 @@
+# Only Kyverno: MUTATE. A VAP can only say yes or no. This policy changes the Pod on its way in:
+# it adds a label and turns off the service account token when the Pod did not say anything.
+# "+(name)" is the "add if missing" anchor: values the Pod already sets are left alone.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: add-defaults
+spec:
+  rules:
+    - name: add-defaults
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["kyverno-demo"]
+      mutate:
+        patchStrategicMerge:
+          metadata:
+            labels:
+              +(managed-by): kyverno
+          spec:
+            +(automountServiceAccountToken): false

@@ -1,0 +1,12 @@
+# "Give my app a key for that bucket." The driver creates the key and writes the connection
+# details into the Secret named below, in the same namespace as the claim.
+apiVersion: objectstorage.k8s.io/v1alpha1
+kind: BucketAccess
+metadata:
+  name: photos-app
+  namespace: cosi-demo
+spec:
+  bucketClaimName: photos
+  bucketAccessClassName: seaweedfs
+  credentialsSecretName: photos-bucket
+  protocol: s3

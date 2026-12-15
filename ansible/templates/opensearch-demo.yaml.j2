@@ -1,0 +1,57 @@
+---
+# Demo OpenSearch cluster for the OpenSearch Kubernetes Operator, values come from utilities.operator.opensearch.demo in master.yaml
+# Read more at: https://github.com/opensearch-project/opensearch-k8s-operator/blob/main/docs/userguide/main.md
+# Login: user admin with a random password that the operator generates, read it with:
+#   kubectl get secret {{ utilities.operator.opensearch.demo.name }}-admin-password -n {{ utilities.operator.opensearch.demo.namespace }} -o jsonpath='{.data.password}' | base64 -d
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ utilities.operator.opensearch.demo.namespace }}
+---
+apiVersion: opensearch.org/v1
+kind: OpenSearchCluster
+metadata:
+  name: {{ utilities.operator.opensearch.demo.name }}
+  namespace: {{ utilities.operator.opensearch.demo.namespace }}
+spec:
+  security:
+    tls:
+      transport:
+        generate: true
+      http:
+        generate: true
+  general:
+    serviceName: {{ utilities.operator.opensearch.demo.name }}
+    version: "{{ utilities.operator.opensearch.demo.version }}"
+  dashboards:
+    enable: {{ utilities.operator.opensearch.demo.dashboards.enable | default(false) | lower }}
+{% if utilities.operator.opensearch.demo.dashboards.enable | default(false) %}
+    version: "{{ utilities.operator.opensearch.demo.version }}"
+    replicas: {{ utilities.operator.opensearch.demo.dashboards.replicas }}
+    resources:
+      requests:
+        cpu: "{{ utilities.operator.opensearch.demo.dashboards.resources.cpu }}"
+        memory: "{{ utilities.operator.opensearch.demo.dashboards.resources.memory }}"
+      limits:
+        cpu: "{{ utilities.operator.opensearch.demo.dashboards.resources.cpu }}"
+        memory: "{{ utilities.operator.opensearch.demo.dashboards.resources.memory }}"
+{% endif %}
+  nodePools:
+    - component: nodes
+      replicas: {{ utilities.operator.opensearch.demo.replicas }}
+      diskSize: "{{ utilities.operator.opensearch.demo.diskSize }}"
+      persistence:
+        pvc:
+          storageClass: {{ utilities.operator.opensearch.demo.storageClass }}
+          accessModes:
+            - ReadWriteOnce
+      resources:
+        requests:
+          cpu: "{{ utilities.operator.opensearch.demo.resources.cpu }}"
+          memory: "{{ utilities.operator.opensearch.demo.resources.memory }}"
+        limits:
+          cpu: "{{ utilities.operator.opensearch.demo.resources.cpu }}"
+          memory: "{{ utilities.operator.opensearch.demo.resources.memory }}"
+      roles:
+        - "cluster_manager"
+        - "data"

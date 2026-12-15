@@ -366,6 +366,39 @@
             msg: "{{ setup_pvc_test.stdout_lines }}"
           changed_when: false
 
+    - name: "Setup extend CSI for Cluster"
+      tags: csi
+      when: utilities.storage.csi.enable | default(false)
+      block:
+        - name: "Setup NFS CSI Driver for Cluster"
+          when: utilities.storage.csi.nfs | default(false)
+          ansible.builtin.shell: |
+            helm repo add csi-driver-nfs https://kubernetes-csi.github.io/csi-driver-nfs
+            helm repo update
+            helm upgrade --install csi-driver-nfs csi-driver-nfs/csi-driver-nfs --version 4.13.6 \
+              --namespace kube-system
+          changed_when: false
+          register: "nfs_csi_driver"
+
+        - name: "Display result setup NFS CSI Driver"
+          when: utilities.storage.csi.nfs | default(false)
+          ansible.builtin.debug:
+            msg: "{{ nfs_csi_driver.stdout_lines }}"
+          changed_when: false
+
+        - name: "Setup COSI Driver for Cluster"
+          when: utilities.storage.csi.cosi | default(false)
+          ansible.builtin.shell: |
+            kubectl apply -k 'https://github.com/kubernetes-sigs/container-object-storage-interface/'
+          register: "cosi_driver"
+          changed_when: false
+
+        - name: "Display result setup COSI Driver"
+          when: utilities.storage.csi.cosi | default(false)
+          ansible.builtin.debug:
+            msg: "{{ cosi_driver.stdout_lines }}"
+          changed_when: false
+
     - name: "Setup Secret Management for the cluster"
       tags: secret_management
       when: utilities.secretManagement.enable | default(false)
@@ -652,6 +685,22 @@
           changed_when: false
           when: utilities.extensions.externalsecrets.enable | default(false)
 
+        - name: "Setup K8s Sealed Secret"
+          when: utilities.extensions.sealedsecrets.enable | default(false)
+          ansible.builtin.shell: |
+            helm repo add sealed-secrets https://bitnami.github.io/sealed-secrets
+            helm repo update
+            helm upgrade --install sealed-secrets sealed-secrets/sealed-secrets \
+              --namespace kube-extensions --create-namespace --version 2.18.6 --wait
+          changed_when: false
+          register: sealedsecrets_extension_result
+
+        - name: "Display K8s Sealed Secret result"
+          ansible.builtin.debug:
+            msg: "{{ sealedsecrets_extension_result.stdout_lines }}"
+          changed_when: false
+          when: utilities.extensions.sealedsecrets.enable | default(false)
+
     - name: "Setup GitOps for the cluster"
       tags: gitops
       when: utilities.gitops.enable | default(false)
@@ -845,31 +894,31 @@
           changed_when: false
           when: utilities.security.policy.enable | default(false) and utilities.security.policy.type == "kyverno"
 
-        # Setup Identity and Access Management for the cluster with Dex (https://dexidp.io/)"
-        - name: "Setup Identity and Access Management with Dex for the cluster"
-          when: utilities.security.identity.enable | default(false) and utilities.security.identity.type == "dex"
-          ansible.builtin.shell: |
-            helm repo add dex https://charts.dexidp.io
-            helm repo update
-            helm upgrade --install dex dex/dex \
-              --namespace dex --create-namespace --version 0.24.0 --wait \
-              --set config.issuer="https://{{ utilities.security.identity.host }}" \
-              --set config.storage.type="kubernetes" \
-              --set config.storage.config.inCluster=true \
-              --set config.enablePasswordDB=true \
-              --set ingress.enabled=true \
-              --set ingress.ingressClassName={{ utilities.security.identity.ingressClass }} \
-              --set ingress.hosts[0].host={{ utilities.security.identity.host }} \
-              --set ingress.hosts[0].paths[0].path=/ \
-              --set ingress.hosts[0].paths[0].pathType="ImplementationSpecific" \
-          changed_when: false
-          register: dex_identity_result
+        # # (Archived) Setup Identity and Access Management for the cluster with Dex (https://dexidp.io/)"
+        # - name: "Setup Identity and Access Management with Dex for the cluster"
+        #   when: utilities.security.identity.enable | default(false) and utilities.security.identity.type == "dex"
+        #   ansible.builtin.shell: |
+        #     helm repo add dex https://charts.dexidp.io
+        #     helm repo update
+        #     helm upgrade --install dex dex/dex \
+        #       --namespace dex --create-namespace --version 0.24.0 --wait \
+        #       --set config.issuer="https://{{ utilities.security.identity.host }}" \
+        #       --set config.storage.type="kubernetes" \
+        #       --set config.storage.config.inCluster=true \
+        #       --set config.enablePasswordDB=true \
+        #       --set ingress.enabled=true \
+        #       --set ingress.ingressClassName={{ utilities.security.identity.ingressClass }} \
+        #       --set ingress.hosts[0].host={{ utilities.security.identity.host }} \
+        #       --set ingress.hosts[0].paths[0].path=/ \
+        #       --set ingress.hosts[0].paths[0].pathType="ImplementationSpecific" \
+        #   changed_when: false
+        #   register: dex_identity_result
 
-        - name: "Display Identity and Access Management with Dex result"
-          ansible.builtin.debug:
-            msg: "{{ dex_identity_result.stdout_lines }}"
-          changed_when: false
-          when: utilities.security.identity.enable | default(false) and utilities.security.identity.type == "dex"
+        # - name: "Display Identity and Access Management with Dex result"
+        #   ansible.builtin.debug:
+        #     msg: "{{ dex_identity_result.stdout_lines }}"
+        #   changed_when: false
+        #   when: utilities.security.identity.enable | default(false) and utilities.security.identity.type == "dex"
 
     # Setup Monitoring for the cluster
     - name: "Setup Monitoring for the cluster"
@@ -878,7 +927,6 @@
       block:
         # Copy template for values.yaml to remote host
         - name: "Copy template for Prometheus Stack values.yaml to remote host"
-          when: utilities.monitoring.type == "kube-prometheus-stack"
           ansible.builtin.template:
             src: "kube-prometheus-stack-values.yaml.j2"
             dest: "/home/{{ user }}/kube-prometheus-stack-values.yaml"
@@ -887,7 +935,6 @@
           register: kube_prometheus_stack_values_result
 
         - name: "Setup Prometheus Stack for the cluster"
-          when: utilities.monitoring.type == "kube-prometheus-stack"
           ansible.builtin.shell: |
             helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
             helm repo update
@@ -901,10 +948,9 @@
           ansible.builtin.debug:
             msg: "{{ kube_prometheus_stack_result.stdout_lines }}"
           changed_when: false
-          when: utilities.monitoring.type == "kube-prometheus-stack"
 
         - name: "Setup Grafana Operator for the cluster"
-          when: utilities.monitoring.config.grafana.operator | default(false)
+          when: utilities.monitoring.grafana.operator | default(false)
           ansible.builtin.shell: |
             helm repo add grafana https://grafana.github.io/helm-charts
             helm repo update
@@ -917,7 +963,7 @@
           ansible.builtin.debug:
             msg: "{{ grafana_operator_result.stdout_lines }}"
           changed_when: false
-          when: utilities.monitoring.config.grafana.operator | default(false)
+          when: utilities.monitoring.grafana.operator | default(false)
 
         - name: "Copy template for Alloy APM values.yaml to remote host"
           when: utilities.monitoring.apm.enable | default(false)
@@ -1029,15 +1075,28 @@
       when: utilities.serviceMesh.enable | default(false)
       block:
         - name: "Install Service Mesh components with Istio"
-          when: utilities.serviceMesh.type == "istio"
           ansible.builtin.shell: |
             helm repo add istio https://blob.istio.io/istio-release/charts
             helm repo update
+            # Install Istio Base for CRDs
             helm upgrade --install istio-base istio/base \
               --namespace istio-system --create-namespace --version 1.32.0 --wait \
               --set defaultRevision=default
+            # Install Istiod in default (sidecar) profile
             helm upgrade --install istiod istio/istiod \
               --namespace istio-system --version 1.32.0 --wait
+            # Install Istio Ambient profile
+            helm upgrade --install istiod istio/istiod \
+              --namespace istio-system --version 1.32.0 --wait \
+              --reuse-values \
+              --set profile=ambient
+            # Install Istio CNI
+            helm upgrade --install istio-cni istio/cni -n istio-system \
+              --version 1.32.0 --wait \
+              --set profile=ambient 
+            # Install Ztunnel for Istio Ambient
+            helm upgrade --install ztunnel istio/ztunnel -n istio-system \
+              --version 1.32.0 --wait
           changed_when: false
           register: istio_service_mesh_result
 
@@ -1045,4 +1104,274 @@
           ansible.builtin.debug:
             msg: "{{ istio_service_mesh_result.stdout_lines }}"
           changed_when: false
-          when: utilities.serviceMesh.type == "istio"
+
+    # Setup metrics-server, which serves the Resource Metrics API for `kubectl top` and the HPA
+    # GitHub: https://github.com/kubernetes-sigs/metrics-server
+    - name: "Setup metrics-server for the cluster"
+      tags: metrics_server
+      when: utilities.metricsServer.enable | default(false)
+      block:
+        - name: "Setup metrics-server"
+          ansible.builtin.shell: |
+            kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
+            # Kind kubelets use self-signed serving certificates, add the flag once (apply resets the args on every run)
+            if [ "{{ utilities.metricsServer.kubeletInsecureTLS | default(false) | lower }}" = "true" ] \
+              && ! kubectl -n kube-system get deployment metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q -- '--kubelet-insecure-tls'; then
+              kubectl -n kube-system patch deployment metrics-server --type=json \
+                -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+            fi
+            kubectl -n kube-system rollout status deployment/metrics-server --timeout=180s
+          changed_when: false
+          register: metrics_server_result
+
+        - name: "Display metrics-server result"
+          ansible.builtin.debug:
+            msg: "{{ metrics_server_result.stdout_lines }}"
+          changed_when: false
+
+    # Setup controller for the Kubernetes Auto Scaling
+    - name: "Setup controller for the Kubernetes Auto Scaling"
+      tags: scaling
+      when: utilities.scaling.enable | default(false)
+      block:
+        - name: "Setup KEDA for the event-driven autoscaling"
+          when: utilities.scaling.keda.enable | default(false)
+          ansible.builtin.shell: |
+            helm repo add kedacore https://kedacore.github.io/charts
+            helm repo update
+            helm upgrade --install keda kedacore/keda \
+              --namespace keda --create-namespace --version 2.21.1 --wait
+          changed_when: false
+          register: keda_scaling_result
+
+        - name: "Display KEDA result"
+          ansible.builtin.debug:
+            msg: "{{ keda_scaling_result.stdout_lines }}"
+          changed_when: false
+          when: utilities.scaling.keda.enable | default(false)
+
+    # Setup IDP (Internal Developer Platform) for the cluster
+    - name: "Setup IDP (Internal Developer Platform) for the cluster"
+      tags: idp
+      when: utilities.idp.enable | default(false)
+      block:
+        - name: "Setup Crossplane Runtime for the cluster"
+          when: utilities.idp.crossplane.enable | default(false)
+          ansible.builtin.shell: |
+            helm repo add crossplane-stable https://charts.crossplane.io/stable
+            helm repo update
+            helm upgrade --install crossplane crossplane-stable/crossplane \
+              --namespace crossplane-system --create-namespace --version 2.5.0 --wait
+          changed_when: false
+          register: crossplane_idp_result
+
+        - name: "Display Crossplane Runtime result"
+          ansible.builtin.debug:
+            msg: "{{ crossplane_idp_result.stdout_lines }}"
+          changed_when: false
+          when: utilities.idp.crossplane.enable | default(false)
+
+    # Setup Object Storage for the cluster
+    - name: "Setup Object Storage for the cluster"
+      tags: object_storage
+      when: utilities.objectStorage.enable | default(false)
+      block:
+        - name: "Setup Garage for Object Storage"
+          when: utilities.objectStorage.type == "garage"
+          ansible.builtin.shell: |
+            helm upgrade --install garage oci://git.deuxfleurs.fr/deuxfleurs/charts/garage \
+              --namespace garage --create-namespace --version 0.10.8 --wait \
+              --set garage.dbEngine={{ utilities.objectStorage.garage.dbEngine | default('lmdb') }} \
+              --set garage.replicationFactor=1 \
+              --set garage.singleNode=true \
+              --set garage.s3.api.rootDomain={{ utilities.objectStorage.garage.s3API.rootDomain }} \
+              --set garage.s3.api.region={{ utilities.objectStorage.garage.s3API.region }} \
+              --set garage.s3.web.rootDomain={{ utilities.objectStorage.garage.s3Web.rootDomain }} \
+              --set persistence.meta.storageClass={{ utilities.objectStorage.storageClassName }} \
+              --set persistence.meta.size={{ utilities.objectStorage.garage.persistence.metaSize }} \
+              --set persistence.data.storageClass={{ utilities.objectStorage.storageClassName }} \
+              --set persistence.data.size={{ utilities.objectStorage.garage.persistence.dataSize }} \
+              --set service.admin.enabled=true \
+              --set ingress.s3.api.enabled=true \
+              --set ingress.s3.api.className={{ utilities.objectStorage.ingressClass }} \
+              --set ingress.s3.api.hosts[0].host={{ utilities.objectStorage.garage.s3API.host }} \
+              --set ingress.s3.api.hosts[0].paths[0].path=/ \
+              --set ingress.s3.api.hosts[0].paths[0].pathType=Prefix \
+              --set ingress.s3.api.hosts[1].host={{ utilities.objectStorage.garage.s3API.wildcard }} \
+              --set ingress.s3.api.hosts[1].paths[0].path=/ \
+              --set ingress.s3.api.hosts[1].paths[0].pathType=Prefix \
+              --set ingress.s3.web.enabled=true \
+              --set ingress.s3.web.className={{ utilities.objectStorage.ingressClass }} \
+              --set ingress.s3.web.hosts[0].host={{ utilities.objectStorage.garage.s3Web.host }} \
+              --set ingress.s3.web.hosts[0].paths[0].path=/ \
+              --set ingress.s3.web.hosts[0].paths[0].pathType=Prefix \
+              --set ingress.s3.web.hosts[1].host={{ utilities.objectStorage.garage.s3Web.wildcard }} \
+              --set ingress.s3.web.hosts[1].paths[0].path=/ \
+              --set ingress.s3.web.hosts[1].paths[0].pathType=Prefix
+            # Bootstrap admin-token
+            kubectl exec -n garage garage-0 -- /garage admin-token create > /home/{{ user }}/garage-admin-token.txt
+            # Setup Ingress for web-admin
+            cat <<EOF | kubectl apply -n garage -f -
+            apiVersion: networking.k8s.io/v1
+            kind: Ingress
+            metadata:
+              name: garage-web-admin
+              namespace: garage
+            spec:
+              ingressClassName: {{ utilities.objectStorage.ingressClass }}
+              rules:
+              - host: {{ utilities.objectStorage.garage.webAdmin.host }}
+                http:
+                  paths:
+                  - backend:
+                      service:
+                        name: garage-admin
+                        port:
+                          number: 3903
+                    path: /
+                    pathType: Prefix
+            status:
+              loadBalancer: {}
+            EOF
+          changed_when: false
+          register: garage_object_storage_result
+
+        - name: "Display Garage result"
+          ansible.builtin.debug:
+            msg: "{{ garage_object_storage_result.stdout_lines }}"
+          changed_when: false
+          when: utilities.objectStorage.type == "garage"
+
+        - name: "Copy Garage Admin token to host"
+          ansible.builtin.fetch:
+            src: "/home/{{ user }}/garage-admin-token.txt"
+            dest: "./garage-admin-token.txt"
+            flat: yes
+          changed_when: false
+          when: utilities.objectStorage.type == "garage"
+
+        - name: "Setup SeaweedFS for Object Storage"
+          when: utilities.objectStorage.type == "seaweedfs"
+          ansible.builtin.shell: |
+            helm repo add seaweedfs https://seaweedfs.github.io/seaweedfs/helm
+            helm repo update
+            helm upgrade --install seaweedfs seaweedfs/seaweedfs \
+              --namespace seaweedfs --create-namespace --version 4.57.0 --wait \
+              --set global.seaweedfs.enableReplication=false \
+              --set master.enabled=true \
+              --set master.replicas=1 \
+              --set master.data.type={{ utilities.objectStorage.seaweedfs.master.data.type }} \
+              --set master.data.size={{ utilities.objectStorage.seaweedfs.master.data.size }} \
+              --set master.data.storageClass={{ utilities.objectStorage.storageClassName }} \
+              --set master.logs.type="emptyDir" \
+              --set volume.dataDirs[0].name={{ utilities.objectStorage.seaweedfs.volume.dataDirs.name }} \
+              --set volume.dataDirs[0].type={{ utilities.objectStorage.seaweedfs.volume.dataDirs.type }} \
+              --set volume.dataDirs[0].size={{ utilities.objectStorage.seaweedfs.volume.dataDirs.size }} \
+              --set volume.dataDirs[0].maxVolumes={{ utilities.objectStorage.seaweedfs.volume.dataDirs.maxVolumes }} \
+              --set volume.dataDirs[0].storageClass={{ utilities.objectStorage.storageClassName }} \
+              --set filer.data.type={{ utilities.objectStorage.seaweedfs.filer.data.type }} \
+              --set filer.data.size={{ utilities.objectStorage.seaweedfs.filer.data.size }} \
+              --set filer.data.storageClass={{ utilities.objectStorage.storageClassName }} \
+              --set filer.logs.type="emptyDir" \
+              --set s3.enabled=true \
+              --set s3.enableAuth=true \
+              --set s3.credentials.admin.accessKey={{ utilities.objectStorage.seaweedfs.s3.credentials.admin.accessKey }} \
+              --set s3.credentials.admin.secretKey={{ utilities.objectStorage.seaweedfs.s3.credentials.admin.secretKey }} \
+              --set s3.credentials.read.accessKey={{ utilities.objectStorage.seaweedfs.s3.credentials.read.accessKey }} \
+              --set s3.credentials.read.secretKey={{ utilities.objectStorage.seaweedfs.s3.credentials.read.secretKey }} \
+              --set s3.ingress.enabled=true \
+              --set s3.ingress.className={{ utilities.objectStorage.ingressClass }} \
+              --set s3.ingress.host={{ utilities.objectStorage.seaweedfs.s3.host }} \
+              --set admin.enabled=true \
+              --set admin.secret.adminPassword={{ utilities.objectStorage.seaweedfs.admin.password }} \
+              --set admin.ingress.enabled=true \
+              --set admin.ingress.className={{ utilities.objectStorage.ingressClass }} \
+              --set admin.ingress.host={{ utilities.objectStorage.seaweedfs.admin.host }}
+          changed_when: false
+          register: seaweedfs_object_storage_result
+        
+        - name: "Display SeaweedFS result"
+          ansible.builtin.debug:
+            msg: "{{ seaweedfs_object_storage_result.stdout_lines }}"
+          changed_when: false
+          when: utilities.objectStorage.type == "seaweedfs"
+
+    - name: "Setup Operator for the cluster"
+      tags: operator
+      when: utilities.operator.enable | default(false)
+      block:
+        - name: "Setup CNPG (CloudNative PG) for Deploy and Manage PostgreSQL Cluster"
+          when: utilities.operator.postgresql.enable | default(false)
+          ansible.builtin.shell: |
+            helm repo add cnpg https://cloudnative-pg.github.io/charts           
+            helm repo update
+            helm upgrade --install cnpg cnpg/cloudnative-pg --version 0.30.0 \
+              --namespace cnpg-system --create-namespace  --wait
+          changed_when: false
+          register: "cnpg_setup_result"
+
+        - name: "Display Setup CNPG"
+          when: utilities.operator.postgresql.enable | default(false)
+          ansible.builtin.debug:
+            msg: "{{ cnpg_setup_result.stdout_lines }}"
+          changed_when: false
+
+        - name: "Copy template for CNPG demo cluster to remote host"
+          when: utilities.operator.postgresql.enable | default(false) and utilities.operator.postgresql.demo.enable | default(false)
+          ansible.builtin.template:
+            src: "cnpg-demo.yaml.j2"
+            dest: "/home/{{ user }}/cnpg-demo.yaml"
+            mode: "0644"
+          changed_when: false
+
+        - name: "Apply CNPG demo cluster (PostgreSQL)"
+          when: utilities.operator.postgresql.enable | default(false) and utilities.operator.postgresql.demo.enable | default(false)
+          ansible.builtin.shell: |
+            kubectl apply -f /home/{{ user }}/cnpg-demo.yaml
+            kubectl get cluster.postgresql.cnpg.io -n {{ utilities.operator.postgresql.demo.namespace }}
+          changed_when: false
+          register: "cnpg_demo_result"
+
+        - name: "Display CNPG demo cluster"
+          when: utilities.operator.postgresql.enable | default(false) and utilities.operator.postgresql.demo.enable | default(false)
+          ansible.builtin.debug:
+            msg: "{{ cnpg_demo_result.stdout_lines }}"
+          changed_when: false
+
+        - name: "Setup OpenSearch Operator for Deploy and Manage OpenSearch Cluster"
+          when: utilities.operator.opensearch.enable | default(false)
+          ansible.builtin.shell: |
+            helm repo add opensearch-operator https://opensearch-project.github.io/opensearch-k8s-operator/
+            helm repo update
+            helm upgrade --install opensearch-operator opensearch-operator/opensearch-operator --version 3.0.14 \
+              --namespace opensearch --create-namespace --wait
+          changed_when: false
+          register: "opensearch_operator_result"
+
+        - name: "Display OpenSearch Operator Setup"
+          when: utilities.operator.opensearch.enable | default(false)
+          ansible.builtin.debug:
+            msg: "{{ opensearch_operator_result.stdout_lines }}"
+          changed_when: false
+
+        - name: "Copy template for OpenSearch demo cluster to remote host"
+          when: utilities.operator.opensearch.enable | default(false) and utilities.operator.opensearch.demo.enable | default(false)
+          ansible.builtin.template:
+            src: "opensearch-demo.yaml.j2"
+            dest: "/home/{{ user }}/opensearch-demo.yaml"
+            mode: "0644"
+          changed_when: false
+
+        - name: "Apply OpenSearch demo cluster"
+          when: utilities.operator.opensearch.enable | default(false) and utilities.operator.opensearch.demo.enable | default(false)
+          ansible.builtin.shell: |
+            kubectl apply -f /home/{{ user }}/opensearch-demo.yaml
+            kubectl get opensearchcluster.opensearch.org -n {{ utilities.operator.opensearch.demo.namespace }}
+          changed_when: false
+          register: "opensearch_demo_result"
+
+        - name: "Display OpenSearch demo cluster"
+          when: utilities.operator.opensearch.enable | default(false) and utilities.operator.opensearch.demo.enable | default(false)
+          ansible.builtin.debug:
+            msg: "{{ opensearch_demo_result.stdout_lines }}"
+          changed_when: false

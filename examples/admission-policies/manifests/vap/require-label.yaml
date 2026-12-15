@@ -1,0 +1,44 @@
+# Policy with a PARAMETER: which label is required is not in the policy, it is in a ConfigMap.
+# One policy, many bindings, each with its own parameter (for example one label per team).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: required-label
+  namespace: vap-demo
+data:
+  label: team
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: require-label
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: v1
+    kind: ConfigMap
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validations:
+    - expression: "has(object.metadata.labels) && params.data.label in object.metadata.labels"
+      messageExpression: "'The Pod needs the label ' + params.data.label"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: require-label
+spec:
+  policyName: require-label
+  validationActions: ["Deny"]
+  paramRef:
+    name: required-label
+    namespace: vap-demo
+    parameterNotFoundAction: Deny
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: vap-demo

@@ -1,0 +1,28 @@
+# Only Kyverno: GENERATE. When a Namespace with the label kubewekend/baseline=true is created,
+# Kyverno creates a ResourceQuota in it. synchronize: true keeps it in place: delete it and it comes back.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: namespace-baseline
+spec:
+  rules:
+    - name: default-quota
+      match:
+        any:
+          - resources:
+              kinds: ["Namespace"]
+              selector:
+                matchLabels:
+                  kubewekend/baseline: "true"
+      generate:
+        apiVersion: v1
+        kind: ResourceQuota
+        name: baseline
+        namespace: "{{request.object.metadata.name}}"
+        synchronize: true
+        data:
+          spec:
+            hard:
+              pods: "10"
+              requests.cpu: "2"
+              requests.memory: 2Gi

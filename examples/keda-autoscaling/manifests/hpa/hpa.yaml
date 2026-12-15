@@ -1,0 +1,23 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web
+  namespace: autoscaling-demo
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web
+  minReplicas: 1          # an HPA cannot go below 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50      # 50% of the CPU request, on average
+  behavior:
+    scaleDown:
+      # The default is 300 seconds. A short window lets you watch the scale down in a lab
+      stabilizationWindowSeconds: 60
