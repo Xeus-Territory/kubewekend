@@ -119,17 +119,17 @@ singleBinary:
   persistence:
     enabled: {{  utilities.monitoring.logging.config.storage.persistence.enable | default(true) }}
     size: {{ utilities.monitoring.logging.config.storage.persistence.size | default('1Gi') }}
-    storageClass: {{ utilities.monitoring.logging.config.storage.persistence.storageClassName | default('longhorn') }}
+    storageClass: {{ utilities.monitoring.storageClassName | default("") }}
 
 # Explore more about ruler
 # Components: https://grafana.com/docs/loki/latest/get-started/components/#ruler
 # Configuration: https://grafana.com/docs/loki/latest/configure/#ruler
 ruler:
-  enabled: {{ utilities.monitoring.logging.config.ruler | default(false) }}
+  enabled: {{ utilities.monitoring.logging.config.ruler.enable | default(false) }}
   persistence:
     enabled: {{ utilities.monitoring.logging.config.ruler.persistence.enable | default(true) }}
     size: {{ utilities.monitoring.logging.config.ruler.persistence.size | default('1Gi') }}
-    storageClass: {{ utilities.monitoring.logging.config.ruler.persistence.storageClassName | default('longhorn') }}
+    storageClass: {{ utilities.monitoring.storageClassName | default("") }}
 
 sidecar:
   rules:

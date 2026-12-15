@@ -1,0 +1,35 @@
+# Policy: every container image needs a tag, and the tag is not "latest".
+# A ValidatingAdmissionPolicy says WHAT to check. The binding below says WHERE and WHAT TO DO.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: disallow-latest-tag
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  variables:
+    # containers and initContainers, in one list
+    - name: allContainers
+      expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
+  validations:
+    - expression: "variables.allContainers.all(c, c.image.contains('@') || c.image.matches('^.+:[^:/]+$'))"
+      message: "Every image needs an explicit tag (or a digest)."
+    - expression: "variables.allContainers.all(c, !c.image.endsWith(':latest'))"
+      messageExpression: "'The image ' + variables.allContainers.filter(c, c.image.endsWith(':latest'))[0].image + ' uses the latest tag. Pin a version.'"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: disallow-latest-tag
+spec:
+  policyName: disallow-latest-tag
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: vap-demo

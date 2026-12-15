@@ -1,0 +1,13 @@
+# Breaks one rule: no tag at all (Kubernetes treats this as latest).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-notag
+  labels:
+    team: web
+spec:
+  containers:
+    - name: web
+      image: nginx
+      resources:
+        limits: {cpu: 100m, memory: 64Mi}

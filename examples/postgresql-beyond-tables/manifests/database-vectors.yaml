@@ -1,0 +1,14 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: app-vectors
+  namespace: postgresql-demo
+spec:
+  name: vectors
+  owner: app
+  cluster:
+    name: cluster-demo
+  extensions:
+    - name: vector
+    - name: pg_trgm
+    - name: hstore

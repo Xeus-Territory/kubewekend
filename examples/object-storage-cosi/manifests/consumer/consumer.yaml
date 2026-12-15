@@ -1,0 +1,86 @@
+# A tiny application that uses a bucket it was given by COSI. It never sees a bucket name or a key
+# in its own manifest: it reads /data/cosi/BucketInfo, a JSON file that COSI mounts from the Secret.
+# The same file has the same shape for every COSI driver, so this Job works with SeaweedFS and Garage.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: consumer-code
+  namespace: cosi-demo
+data:
+  consumer.py: |
+    import json, sys
+    import boto3
+    from botocore.config import Config
+
+    info = json.load(open("/data/cosi/BucketInfo"))["spec"]
+    s3 = info["secretS3"]
+    print("bucket   :", info["bucketName"])
+    print("endpoint :", s3["endpoint"])
+
+    client = boto3.client(
+        "s3",
+        endpoint_url=s3["endpoint"],
+        region_name=s3["region"] or "us-east-1",
+        aws_access_key_id=s3["accessKeyID"],
+        aws_secret_access_key=s3["accessSecretKey"],
+        config=Config(s3={"addressing_style": "path"}),
+    )
+    client.put_object(Bucket=info["bucketName"], Key="hello.txt", Body=b"written through a COSI bucket\n")
+    print("listed   :", [o["Key"] for o in client.list_objects_v2(Bucket=info["bucketName"]).get("Contents", [])])
+    print("read back:", client.get_object(Bucket=info["bucketName"], Key="hello.txt")["Body"].read().decode().strip())
+  reader.py: |
+    import json
+    import boto3
+    from botocore.config import Config
+    from botocore.exceptions import ClientError
+
+    info = json.load(open("/data/cosi/BucketInfo"))["spec"]
+    s3 = info["secretS3"]
+    client = boto3.client(
+        "s3",
+        endpoint_url=s3["endpoint"],
+        region_name=s3["region"] or "us-east-1",
+        aws_access_key_id=s3["accessKeyID"],
+        aws_secret_access_key=s3["accessSecretKey"],
+        config=Config(s3={"addressing_style": "path"}),
+    )
+    bucket = info["bucketName"]
+    print("listed   :", [o["Key"] for o in client.list_objects_v2(Bucket=bucket).get("Contents", [])])
+    print("read     :", client.get_object(Bucket=bucket, Key="hello.txt")["Body"].read().decode().strip())
+    try:
+        client.put_object(Bucket=bucket, Key="not-allowed.txt", Body=b"x")
+        print("write    : ALLOWED (unexpected)")
+    except ClientError as e:
+        print("write    : refused,", e.response["Error"]["Code"])
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: consumer
+  namespace: cosi-demo
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: consumer
+          image: python:3.13-alpine
+          # boto3 is installed at start to keep the lab short. A real image would have it built in.
+          command: ["/bin/sh", "-c", "pip install --quiet --disable-pip-version-check boto3 && python /code/consumer.py"]
+          volumeMounts:
+            - name: bucket
+              mountPath: /data/cosi
+              readOnly: true
+            - name: code
+              mountPath: /code
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+      volumes:
+        - name: bucket
+          secret:
+            secretName: photos-bucket     # the credentialsSecretName of the BucketAccess
+        - name: code
+          configMap:
+            name: consumer-code

@@ -84,4 +84,4 @@ persistence:
   accessModes:
     - ReadWriteOnce
   size: {{ utilities.monitoring.tracing.config.persistence.size | default("1Gi") }}
-  storageClassName: {{ utilities.monitoring.tracing.config.persistence.storageClassName | default("longhorn") }}
+  storageClassName: {{ utilities.monitoring.storageClassName | default("") }}

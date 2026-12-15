@@ -1,0 +1,22 @@
+# A Deployment whose Pod template uses the latest tag.
+# Where the rejection happens (at the Deployment, or later at its ReplicaSet) depends on the engine.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deploy-latest
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: deploy-latest
+  template:
+    metadata:
+      labels:
+        app: deploy-latest
+        team: web
+    spec:
+      containers:
+        - name: web
+          image: nginx:latest
+          resources:
+            limits: {cpu: 100m, memory: 64Mi}

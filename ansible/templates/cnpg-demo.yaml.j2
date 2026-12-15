@@ -1,0 +1,32 @@
+---
+# Demo PostgreSQL cluster for CloudNativePG (CNPG), values come from utilities.operator.postgresql.demo in master.yaml
+# Read more at: https://cloudnative-pg.io/docs/1.31/
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ utilities.operator.postgresql.demo.namespace }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ utilities.operator.postgresql.demo.name }}
+  namespace: {{ utilities.operator.postgresql.demo.namespace }}
+spec:
+  instances: {{ utilities.operator.postgresql.demo.instances }}
+  imageName: ghcr.io/cloudnative-pg/postgresql:{{ utilities.operator.postgresql.demo.version }}
+{% if utilities.operator.postgresql.demo.synchronous.enable | default(false) %}
+  postgresql:
+    synchronous:
+      method: {{ utilities.operator.postgresql.demo.synchronous.method }}
+      number: {{ utilities.operator.postgresql.demo.synchronous.number }}
+{% endif %}
+  storage:
+    storageClass: {{ utilities.operator.postgresql.demo.storageClass }}
+    size: {{ utilities.operator.postgresql.demo.storageSize }}
+  resources:
+    requests:
+      cpu: "{{ utilities.operator.postgresql.demo.resources.cpu }}"
+      memory: "{{ utilities.operator.postgresql.demo.resources.memory }}"
+    limits:
+      cpu: "{{ utilities.operator.postgresql.demo.resources.cpu }}"
+      memory: "{{ utilities.operator.postgresql.demo.resources.memory }}"

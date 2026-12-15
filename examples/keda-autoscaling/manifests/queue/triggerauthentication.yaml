@@ -1,0 +1,12 @@
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: jobs-db-auth
+  namespace: autoscaling-demo
+spec:
+  secretTargetRef:
+    # The Secret that CloudNativePG creates for the application user. Its "uri" key is a
+    # ready connection string: postgresql://app:<password>@jobs-db-rw.autoscaling-demo:5432/jobs
+    - parameter: connection
+      name: jobs-db-app
+      key: uri

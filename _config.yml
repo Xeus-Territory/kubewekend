@@ -86,6 +86,7 @@ exclude:
   - kubernetes/charts/common/
   - kubernetes/charts/pinniped/templates/
   - kubernetes/charts/pinniped/*.yaml
+  - examples/IDEAS.md
   - examples/argocd-apps/README.md
   - examples/argocd-apps/app-of-apps.yaml
   - examples/argocd-apps/app-of-apps/
@@ -283,5 +284,55 @@ defaults:
       parent: Argo CD labs
       grand_parent: Examples
       nav_order: 6
+      nav_exclude: false
+      search_exclude: false
+  # PostgreSQL beyond tables: one example page with its manifests and SQL files next to it
+  - scope:
+      path: "examples/postgresql-beyond-tables/README.md"
+    values:
+      title: PostgreSQL beyond tables
+      description: "Use the CloudNativePG PostgreSQL cluster for vectors (pgvector), queues (pgmq, SKIP LOCKED), documents (jsonb, DocumentDB), key-value, cache and search, with runnable manifests and SQL."
+      parent: Examples
+      nav_order: 4
+      nav_exclude: false
+      search_exclude: false
+  # PostgreSQL backup and restore: base backups and WAL archiving to Garage or SeaweedFS, then point-in-time recovery
+  - scope:
+      path: "examples/postgresql-backup-restore/README.md"
+    values:
+      title: PostgreSQL backup and restore
+      description: "Back up a CloudNativePG cluster to Garage or SeaweedFS with the Barman Cloud Plugin, restore it to a point in time, and recover from a lost cluster."
+      parent: Examples
+      nav_order: 5
+      nav_exclude: false
+      search_exclude: false
+  # Autoscaling: the default HPA first, then KEDA with a cron trigger and a PostgreSQL queue
+  - scope:
+      path: "examples/keda-autoscaling/README.md"
+    values:
+      title: Autoscaling with HPA and KEDA
+      description: "Scale on CPU with the default HPA, then use KEDA to scale on the clock and on a PostgreSQL job queue, including down to zero Pods."
+      parent: Examples
+      nav_order: 6
+      nav_exclude: false
+      search_exclude: false
+  # Admission policies: webhooks, Kyverno and ValidatingAdmissionPolicy, the same four rules in each
+  - scope:
+      path: "examples/admission-policies/README.md"
+    values:
+      title: Admission policies
+      description: "How admission webhooks, Kyverno and ValidatingAdmissionPolicy (CEL) judge a request, with the same four popular rules in each and what happens when the policy engine is down."
+      parent: Examples
+      nav_order: 7
+      nav_exclude: false
+      search_exclude: false
+  # Object storage with COSI: BucketClaim and BucketAccess on SeaweedFS (driver) and Garage (no official driver)
+  - scope:
+      path: "examples/object-storage-cosi/README.md"
+    values:
+      title: Buckets with COSI
+      description: "Ask Kubernetes for a bucket and a key with BucketClaim and BucketAccess (COSI, like CSI for object storage): a real driver for SeaweedFS, and the by-hand equivalent for Garage, which has no official driver."
+      parent: Examples
+      nav_order: 8
       nav_exclude: false
       search_exclude: false

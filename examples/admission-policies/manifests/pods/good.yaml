@@ -1,0 +1,15 @@
+# Follows every rule: pinned tag, limits, not privileged, has the "team" label.
+# No namespace here: apply it with -n vap-demo or -n kyverno-demo.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: good
+  labels:
+    team: web
+spec:
+  containers:
+    - name: web
+      image: nginx:1.29-alpine
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {cpu: 100m, memory: 64Mi}

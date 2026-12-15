@@ -1,0 +1,25 @@
+# The same rule as vap/require-limits.yaml. Audit lets the Pod in and records the violation
+# in a PolicyReport (the Kyverno way of "Warn and Audit").
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-limits
+spec:
+  background: true
+  rules:
+    - name: limits-set
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["kyverno-demo"]
+      validate:
+        failureAction: Audit
+        message: "Every container needs a CPU and a memory limit."
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"

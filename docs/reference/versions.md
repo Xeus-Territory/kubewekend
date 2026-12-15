@@ -49,7 +49,7 @@ The tables between the `versions:begin` / `versions:end` markers are **generated
 | `kind-cli` | `v0.33.0` | `ansible/kind-playbook.yaml:21` |  |
 | `vault-cli` | `1.21.4` | `ansible/k3s-ha-playbook.yaml:73`, `ansible/k3s-playbook.yaml:42`, `ansible/kind-playbook.yaml:49`, `ansible/rke2-ha-playbook.yaml:74`, `ansible/rke2-playbook.yaml:42` |  |
 | `openbao-cli` | `2.7.0` | `ansible/k3s-ha-playbook.yaml:79`, `ansible/k3s-playbook.yaml:48`, `ansible/kind-playbook.yaml:55`, `ansible/rke2-ha-playbook.yaml:80`, `ansible/rke2-playbook.yaml:48` |  |
-| `weave-gitops-cli` | `v0.38.0` | `ansible/k8s-utilities-playbook.yaml:748` |  |
+| `weave-gitops-cli` | `v0.38.0` | `ansible/k8s-utilities-playbook.yaml:797` |  |
 
 #### Cluster networking
 
@@ -72,28 +72,35 @@ The tables between the `versions:begin` / `versions:end` markers are **generated
 | `rancher` | `2.13.1` | `ansible/k8s-utilities-playbook.yaml:239` |  |
 | `longhorn` | `1.11.1` | `ansible/k8s-utilities-playbook.yaml:319` | UI with 1 replica; default volume replica count from `utilities.storage.longhorn.replicaStorage`; iSCSI / NFS node setup from `utilities.storage.longhorn.setup`; namespace `longhorn-system` |
 | `local-path-provisioner` | `v0.0.37` | `ansible/k8s-utilities-playbook.yaml:337` | Manifest applied when `utilities.storage.type: local-path` (StorageClass `local-path`) |
-| `vault` | `0.32.0` | `ansible/k8s-utilities-playbook.yaml:380,396,417` | Namespace `vault`; ingress at `utilities.secretManagement.host` (`ingressClass`); `config.mode` dev (in-memory, root token) or standalone (needs a StorageClass); agent injector with `config.injector` |
-| `openbao` | `0.30.1` | `ansible/k8s-utilities-playbook.yaml:438,455,476` | Namespace `openbao`; ingress at `utilities.secretManagement.host`; `config.mode` dev or standalone (needs a StorageClass); recent charts need Kubernetes >= 1.30 |
-| `reflector` | `9.1.45` | `ansible/k8s-utilities-playbook.yaml:613` |  |
-| `reloader` | `2.2.7` | `ansible/k8s-utilities-playbook.yaml:629` |  |
-| `external-secrets` | `1.2.1` | `ansible/k8s-utilities-playbook.yaml:645` |  |
-| `argo-cd` | `10.16.0` | `ansible/k8s-utilities-playbook.yaml:669,706` | Ingress at `utilities.gitops.argocd.host` with `server.insecure=true` (TLS ends at the ingress); bundled Dex disabled |
-| `argocd-image-updater` | `1.5.0` | `ansible/k8s-utilities-playbook.yaml:692` |  |
-| `argocd-extension-metrics` | `v1.0.3` | `ansible/k8s-utilities-playbook.yaml:711` |  |
-| `argocd-rollout-extension` | `v0.3.7` | `ansible/k8s-utilities-playbook.yaml:716` |  |
-| `flux` | `v2.7.5` | `ansible/k8s-utilities-playbook.yaml:733` |  |
-| `weave-gitops` | `4.0.36` | `ansible/k8s-utilities-playbook.yaml:753` |  |
-| `kargo` | `1.8.6` | `ansible/k8s-utilities-playbook.yaml:783` |  |
-| `gatekeeper` | `3.22.0` | `ansible/k8s-utilities-playbook.yaml:819` |  |
-| `kyverno` | `3.7.1` | `ansible/k8s-utilities-playbook.yaml:838` |  |
-| `dex` | `0.24.0` | `ansible/k8s-utilities-playbook.yaml:855` |  |
-| `kube-prometheus-stack` | `82.16.0` | `ansible/k8s-utilities-playbook.yaml:895` | Values from `ansible/templates/kube-prometheus-stack-values.yaml.j2`, which also pins Prometheus / Alertmanager / Thanos images (see templates) |
-| `grafana-operator` | `5.22.2` | `ansible/k8s-utilities-playbook.yaml:912` |  |
-| `alloy` | `1.7.0` | `ansible/k8s-utilities-playbook.yaml:937` | Values from `ansible/templates/alloy-values.yaml.j2` |
-| `loki` | `9.5.1` | `ansible/k8s-utilities-playbook.yaml:963` | Values from `ansible/templates/loki-values.yaml.j2` |
-| `tempo` | `1.26.7` | `ansible/k8s-utilities-playbook.yaml:989` | Values from `ansible/templates/tempo-values.yaml.j2` |
-| `pyroscope` | `1.19.2` | `ansible/k8s-utilities-playbook.yaml:1015` | Values from `ansible/templates/pyroscope-values.yaml.j2` |
-| `istio` | `1.32.0` | `ansible/k8s-utilities-playbook.yaml:1037,1040` | Installs `base` + `istiod` only (sidecar mode); `serviceMesh.dataplane.mode: ambient` is not supported yet |
+| `metrics-server` | `v0.9.1` | `ansible/k8s-utilities-playbook.yaml:1116` | Manifest applied with `kubectl` when `utilities.metricsServer.enable` is true; `--kubelet-insecure-tls` is added for Kind (`kubeletInsecureTLS`) |
+| `vault` | `0.32.0` | `ansible/k8s-utilities-playbook.yaml:413,429,450` | Namespace `vault`; ingress at `utilities.secretManagement.host` (`ingressClass`); `config.mode` dev (in-memory, root token) or standalone (needs a StorageClass); agent injector with `config.injector` |
+| `openbao` | `0.30.1` | `ansible/k8s-utilities-playbook.yaml:471,488,509` | Namespace `openbao`; ingress at `utilities.secretManagement.host`; `config.mode` dev or standalone (needs a StorageClass); recent charts need Kubernetes >= 1.30 |
+| `reflector` | `9.1.45` | `ansible/k8s-utilities-playbook.yaml:646` |  |
+| `reloader` | `2.2.7` | `ansible/k8s-utilities-playbook.yaml:662` |  |
+| `external-secrets` | `1.2.1` | `ansible/k8s-utilities-playbook.yaml:678` |  |
+| `sealedsecrets` | `2.18.6` | `ansible/k8s-utilities-playbook.yaml:694` |  |
+| `argo-cd` | `10.16.0` | `ansible/k8s-utilities-playbook.yaml:718,755` | Ingress at `utilities.gitops.argocd.host` with `server.insecure=true` (TLS ends at the ingress); bundled Dex disabled |
+| `argocd-image-updater` | `1.5.0` | `ansible/k8s-utilities-playbook.yaml:741` |  |
+| `argocd-extension-metrics` | `v1.0.3` | `ansible/k8s-utilities-playbook.yaml:760` |  |
+| `argocd-rollout-extension` | `v0.3.7` | `ansible/k8s-utilities-playbook.yaml:765` |  |
+| `flux` | `v2.7.5` | `ansible/k8s-utilities-playbook.yaml:782` |  |
+| `weave-gitops` | `4.0.36` | `ansible/k8s-utilities-playbook.yaml:802` |  |
+| `kargo` | `1.8.6` | `ansible/k8s-utilities-playbook.yaml:832` |  |
+| `gatekeeper` | `3.22.0` | `ansible/k8s-utilities-playbook.yaml:868` |  |
+| `kyverno` | `3.7.1` | `ansible/k8s-utilities-playbook.yaml:887` |  |
+| `kube-prometheus-stack` | `82.16.0` | `ansible/k8s-utilities-playbook.yaml:942` | Values from `ansible/templates/kube-prometheus-stack-values.yaml.j2`, which also pins Prometheus / Alertmanager / Thanos images (see templates) |
+| `grafana-operator` | `5.22.2` | `ansible/k8s-utilities-playbook.yaml:958` |  |
+| `alloy` | `1.7.0` | `ansible/k8s-utilities-playbook.yaml:983` | Values from `ansible/templates/alloy-values.yaml.j2` |
+| `loki` | `9.5.1` | `ansible/k8s-utilities-playbook.yaml:1009` | Values from `ansible/templates/loki-values.yaml.j2` |
+| `tempo` | `1.26.7` | `ansible/k8s-utilities-playbook.yaml:1035` | Values from `ansible/templates/tempo-values.yaml.j2` |
+| `pyroscope` | `1.19.2` | `ansible/k8s-utilities-playbook.yaml:1061` | Values from `ansible/templates/pyroscope-values.yaml.j2` |
+| `istio` | `1.32.0` | `ansible/k8s-utilities-playbook.yaml:1083,1087,1090,1095,1099` | Installs `base`, `istiod`, `cni` and `ztunnel`: sidecar and ambient data planes together |
+| `keda` | `2.21.1` | `ansible/k8s-utilities-playbook.yaml:1143` |  |
+| `crossplane` | `2.5.0` | `ansible/k8s-utilities-playbook.yaml:1164` |  |
+| `garage` | `0.10.8` | `ansible/k8s-utilities-playbook.yaml:1183` | OCI chart; single node, replication factor 1; S3 API and web UI hosts from `utilities.objectStorage.garage` |
+| `seaweedfs` | `4.57.0` | `ansible/k8s-utilities-playbook.yaml:1259` | Single master and replication off; S3 credentials and hosts from `utilities.objectStorage.seaweedfs` |
+| `cnpg` | `0.30.0` | `ansible/k8s-utilities-playbook.yaml:1308` | CloudNativePG operator in namespace `cnpg-system`; `utilities.operator.postgresql` |
+| `opensearch-operator` | `3.0.14` | `ansible/k8s-utilities-playbook.yaml:1346` | Operator in namespace `opensearch`; `utilities.operator.opensearch` |
 
 <!-- versions:end -->
 

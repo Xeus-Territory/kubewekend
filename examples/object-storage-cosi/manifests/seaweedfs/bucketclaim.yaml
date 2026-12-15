@@ -1,0 +1,10 @@
+# "I want a bucket." The class (created by the SeaweedFS chart) names the driver that makes it.
+apiVersion: objectstorage.k8s.io/v1alpha1
+kind: BucketClaim
+metadata:
+  name: photos
+  namespace: cosi-demo
+spec:
+  bucketClassName: seaweedfs
+  protocols:
+    - s3

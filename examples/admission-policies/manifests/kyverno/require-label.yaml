@@ -1,0 +1,22 @@
+# The same rule as vap/require-label.yaml, with the label written in the policy.
+# (Kyverno can also read it from a ConfigMap, through a context. VAP uses a parameter.)
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-label
+spec:
+  background: true
+  rules:
+    - name: team-label
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["kyverno-demo"]
+      validate:
+        failureAction: Enforce
+        message: "The Pod needs the label team."
+        pattern:
+          metadata:
+            labels:
+              team: "?*"

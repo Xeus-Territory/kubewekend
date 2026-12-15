@@ -1,0 +1,11 @@
+# Two namespaces so that the two engines never judge the same Pod:
+# the VAP bindings and the Kyverno policies only look at their own namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vap-demo
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kyverno-demo

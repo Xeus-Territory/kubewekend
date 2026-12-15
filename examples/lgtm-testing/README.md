@@ -2,6 +2,27 @@
 
 A full-stack demo application designed to reproduce and visualize monitoring scenarios using Grafana's **LGTM stack** (Loki, Grafana, Tempo, Mimir/Prometheus) + **Pyroscope** for profiling.
 
+**Table of Content**
+- [LGTM Stack Testing Application](#lgtm-stack-testing-application)
+  - [Architecture](#architecture)
+  - [Quick Start](#quick-start)
+    - [Option 1: Docker Compose (Local Development)](#option-1-docker-compose-local-development)
+    - [Option 2: Kubernetes Deployment](#option-2-kubernetes-deployment)
+    - [Seed Test Data](#seed-test-data)
+  - [Test Scenarios](#test-scenarios)
+    - [1. Normal Usage (Traces)](#1-normal-usage-traces)
+    - [2. Authentication Errors (Log → Trace → Profile correlation)](#2-authentication-errors-log--trace--profile-correlation)
+    - [3. Bottleneck Performance (Profiling + Tracing)](#3-bottleneck-performance-profiling--tracing)
+  - [Custom Metrics Reference](#custom-metrics-reference)
+    - [Metric Type Concepts](#metric-type-concepts)
+  - [Grafana Exploration Guide](#grafana-exploration-guide)
+    - [Trace → Log Correlation](#trace--log-correlation)
+    - [Log → Trace Correlation](#log--trace-correlation)
+    - [Profiling Analysis](#profiling-analysis)
+    - [Dashboard Queries](#dashboard-queries)
+  - [Data Flow](#data-flow)
+  - [Project Structure](#project-structure)
+
 ## Architecture
 
 ```mermaid

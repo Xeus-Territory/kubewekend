@@ -1,0 +1,21 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: autoscaling-demo
+spec:
+  scaleTargetRef:
+    name: worker
+  minReplicaCount: 0
+  maxReplicaCount: 5
+  pollingInterval: 5      # ask the database every 5 seconds (the default is 30)
+  cooldownPeriod: 30      # seconds with no work before it scales to zero (the default is 300)
+  triggers:
+    - type: postgresql
+      authenticationRef:
+        name: jobs-db-auth
+      metadata:
+        # Open work = waiting jobs and jobs that a worker is running right now
+        query: "SELECT COUNT(*) FROM jobs WHERE status IN ('queued', 'running')"
+        targetQueryValue: "4"             # one worker for every 4 open jobs
+        activationTargetQueryValue: "0"   # any value above 0 wakes the workers up from zero

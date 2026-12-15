@@ -1,0 +1,20 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: office
+  namespace: autoscaling-demo
+spec:
+  scaleTargetRef:
+    name: office
+  minReplicaCount: 0      # outside the window: nothing runs
+  maxReplicaCount: 3
+  cooldownPeriod: 30      # seconds to wait before scaling to zero (the default is 300)
+  triggers:
+    - type: cron
+      metadata:
+        timezone: UTC
+        # Weekdays from 08:00 to 18:00, three replicas. Change the timezone to yours,
+        # for example Asia/Ho_Chi_Minh
+        start: "0 8 * * 1-5"
+        end: "0 18 * * 1-5"
+        desiredReplicas: "3"

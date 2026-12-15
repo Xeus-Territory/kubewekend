@@ -739,11 +739,17 @@ The tag list lives in one registry (`UTILITY_REGISTRY` in `scripts/lib/utilities
 | `secret_management` | Install Vault (v0.32.0) or OpenBao (v0.30.1) in `dev` or `standalone` mode (`config.mode`), with the optional Vault agent injector (`config.injector`) | `k8s-utilities-playbook.yaml` |
 | `k8s_extensions` | Install Reflector, Reloader, External Secrets Operator | `k8s-utilities-playbook.yaml` |
 | `gitops` | Install ArgoCD (v9.1.3) with Image Updater + Extensions, or Flux (v2.7.5) with Weave GitOps UI and Kargo | `k8s-utilities-playbook.yaml` |
-| `security` | Install policy engine (Kyverno v3.7.1 or OPA Gatekeeper v3.22.0) and Dex identity provider (v0.24.0) | `k8s-utilities-playbook.yaml` |
-| `monitoring` | Install full LGTM stack: kube-prometheus-stack (v82.16.0), Alloy APM (v1.7.0), Loki (v9.5.1), Tempo (v1.26.7), Pyroscope (v1.19.2) | `k8s-utilities-playbook.yaml` |
-| `service_mesh` | Install Istio service mesh (v1.32.0, sidecar mode) | `k8s-utilities-playbook.yaml` |
+| `security` | Install a policy engine (Kyverno or OPA Gatekeeper) | `k8s-utilities-playbook.yaml` |
+| `monitoring` | Install full LGTM stack: kube-prometheus-stack (Prometheus, Grafana, Alertmanager: `prometheus.*`, `grafana.*`), Alloy APM, Loki, Tempo, Pyroscope | `k8s-utilities-playbook.yaml` |
+| `service_mesh` | Install Istio (`base`, `istiod`, `cni`, `ztunnel`): sidecar and ambient data planes together | `k8s-utilities-playbook.yaml` |
+| `csi` | Install extra storage drivers: the NFS CSI driver (`storage.csi.nfs`) and COSI (`storage.csi.cosi`) | `k8s-utilities-playbook.yaml` |
+| `metrics_server` | Install metrics-server for `kubectl top` and the HPA (Kind only, `metricsServer.enable`) | `k8s-utilities-playbook.yaml` |
+| `scaling` | Install KEDA (`scaling.keda.enable`) | `k8s-utilities-playbook.yaml` |
+| `idp` | Install Crossplane (`idp.crossplane.enable`) | `k8s-utilities-playbook.yaml` |
+| `object_storage` | Install an S3-compatible object store: `type: garage` or `seaweedfs` (`storageClassName`, `ingressClass`, hosts per type) | `k8s-utilities-playbook.yaml` |
+| `operator` | Install the CloudNativePG operator (`postgresql.enable`) and the OpenSearch operator (`opensearch.enable`); with `demo.enable` each also applies a small demo cluster | `k8s-utilities-playbook.yaml` |
 
-**In development** (defined in `master.yaml`, no tag yet): `dns`, `glb`, `objectStorage`, `idp`, `scaling`, `devex`, `backupRestore`, `chaosEngineering`, `scheduler`, `workflow`, `rollout`, `gpu`, `operator`, plus some options of supported tags (e.g. `storage.type: local-path-storage`, `serviceMesh.dataplane.mode: ambient`). `utils --list` shows the up-to-date list.
+**In development**: nothing at the moment. An option documented in `master.yaml` before the playbook reads it is shown as "in dev" by `utils --list`. Features Kubewekend does not support (DNS, global load balancing, backup, chaos engineering, schedulers, workflows, rollouts, GPU, Dex, Pinniped, Falco) are kept as comments in `master.yaml`. `utils --list` shows the up-to-date list.
 
 Multiple tags can be combined:
 
@@ -859,12 +865,13 @@ utilities.gitops.type: "argocd"          # argocd | flux
 utilities.dashboard.type: "headlamp"     # kubernetes-dashboard | headlamp | rancher
 utilities.secretManagement.type: "vault" # vault | openbao
 utilities.security.policy.type: "kyverno"  # kyverno | opa-gatekeeper
-utilities.security.identity.type: "dex"
-utilities.idp.portal.type: "backstage"
+utilities.objectStorage.type: "garage"   # garage | seaweedfs
+utilities.idp.crossplane.enable: false
 
 # Monitoring (LGTM stack)
 utilities.monitoring.enable: true
-utilities.monitoring.type: "kube-prometheus-stack"
+utilities.monitoring.prometheus.size: "5Gi"
+utilities.monitoring.grafana.ingress.host: "grafana.kubewekend.local"
 utilities.monitoring.apm.enable: true          # Alloy APM collector
 utilities.monitoring.logging.enable: true      # Loki log aggregation
 utilities.monitoring.tracing.enable: true      # Tempo distributed tracing
@@ -872,8 +879,7 @@ utilities.monitoring.profiling.enable: true    # Pyroscope continuous profiling
 utilities.monitoring.apm.config.clusterName: "kubeweekend"
 
 # Service Mesh
-utilities.serviceMesh.enable: true
-utilities.serviceMesh.type: "istio"
+utilities.serviceMesh.enable: true      # Istio with the sidecar and ambient data planes
 ```
 
 ---
@@ -972,6 +978,8 @@ cluster. Every problem is printed as `file:line: message`.
 | `stale-phrases` | Wording listed in `stale-phrases.txt` (for example the old instruction to switch HA on in `master.yaml`), anywhere in the tracked docs, scripts and playbooks |
 | `cli` | Every help screen and listing exits 0 with output, `config validate`, `plan` and `completion` run, and `--dry-run` works for each distribution when `ansible-playbook` is installed |
 | `vagrant` | The `VM_SIZES` block `vagrant config set` edits: one `"role" => { cpus: N, memory: N, box: "NAME" },` line per role, no hard-coded `config.memory` / `config.cpus` / `config.vm.box`, no reference to a role that does not exist, and `ruby -c` when ruby is installed |
+| `master-keys` | A `utilities.*` key that the playbook or a template reads but `master.yaml` does not define (Ansible's `default()` would hide it, so a moved key is silently ignored), or a whole block read as one value |
+| `config-show` | A `UTILITY_REGISTRY` tag whose `utilities` block `config show` does not read (no row in the summary), or a block `config show` reads that no tag names (a removed block) |
 | `completion` | The generated completion script is valid bash and lists every command of `main()`, every `UTILITY_REGISTRY` tag and every flag of `parse_ansible_opts` |
 
 ```bash
@@ -982,6 +990,6 @@ pre-commit run kubewekend-setup-checks --all-files        # the same, through pr
 ```
 
 **Adding a utility** (the case these checks exist for): add the tag in `k8s-utilities-playbook.yaml`, a block under
-`utilities:` in `master.yaml`, and one `UTILITY_REGISTRY` entry in `scripts/lib/utilities.sh`. The `registry` check names whichever of
-the three you forgot. **Fixing a stale sentence in more than one place?** Add one line to `stale-phrases.txt` so the next
+`utilities:` in `master.yaml`, one `UTILITY_REGISTRY` entry in `scripts/lib/utilities.sh`, and a row in the `config show` summary
+(`scripts/lib/config_show.sh`). The `registry` and `config-show` checks name whichever of the four you forgot. **Fixing a stale sentence in more than one place?** Add one line to `stale-phrases.txt` so the next
 copy is caught at commit time.
